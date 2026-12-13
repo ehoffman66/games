@@ -67,6 +67,13 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-o
 .namef{display:flex;flex-direction:column;gap:4px;margin-bottom:14px;font:600 14px Oswald,sans-serif;text-transform:uppercase;letter-spacing:.04em}
 .namef input{width:14em;max-width:100%;font:500 18px Inter,sans-serif;text-transform:none;letter-spacing:0;padding:8px 12px;border-radius:6px;border:3px solid #111;background:#fff;color:#111;box-shadow:3px 3px 0 #111}
 </style>
+<style>
+.resume{margin-top:18px;display:grid;gap:8px;max-width:520px}
+.resume:empty{display:none}
+.resume h3{font:400 18px Anton,sans-serif;text-transform:uppercase;letter-spacing:.03em;color:#fff;margin:0}
+.resume .gitem{border-color:#111;box-shadow:3px 3px 0 #111;background:#fff;color:#111}
+.resume .gitem span:last-child{background:var(--gold);padding:2px 8px;border-radius:4px;border:2px solid #111}
+</style>
 <section id="lobby">
   <div class="hero"><div class="wrap">
     <div class="lockup"><svg class="mark" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" aria-hidden="true"><defs><radialGradient id="mbg" cx="50%" cy="38%" r="75%"><stop offset="0" stop-color="#ef2a31"/><stop offset=".65" stop-color="#d71920"/><stop offset="1" stop-color="#a80f15"/></radialGradient><pattern id="mdots" width="18" height="18" patternUnits="userSpaceOnUse"><circle cx="9" cy="9" r="2.6" fill="#000" opacity=".10"/></pattern></defs><rect width="1024" height="1024" fill="url(#mbg)"/><rect width="1024" height="1024" fill="url(#mdots)"/><g transform="translate(0,28)"><polygon points="512.0,40.0 570.5,175.8 676.6,72.7 678.7,220.6 816.1,165.9 761.4,303.3 909.3,305.4 806.2,411.5 942.0,470.0 806.2,528.5 909.3,634.6 761.4,636.7 816.1,774.1 678.7,719.4 676.6,867.3 570.5,764.2 512.0,900.0 453.5,764.2 347.4,867.3 345.3,719.4 207.9,774.1 262.6,636.7 114.7,634.6 217.8,528.5 82.0,470.0 217.8,411.5 114.7,305.4 262.6,303.3 207.9,165.9 345.3,220.6 347.4,72.7 453.5,175.8" fill="#111" transform="translate(14,14)"/><polygon points="512.0,40.0 570.5,175.8 676.6,72.7 678.7,220.6 816.1,165.9 761.4,303.3 909.3,305.4 806.2,411.5 942.0,470.0 806.2,528.5 909.3,634.6 761.4,636.7 816.1,774.1 678.7,719.4 676.6,867.3 570.5,764.2 512.0,900.0 453.5,764.2 347.4,867.3 345.3,719.4 207.9,774.1 262.6,636.7 114.7,634.6 217.8,528.5 82.0,470.0 217.8,411.5 114.7,305.4 262.6,303.3 207.9,165.9 345.3,220.6 347.4,72.7 453.5,175.8" fill="#ffd400" stroke="#111" stroke-width="14" stroke-linejoin="round"/><g transform="translate(330,560) rotate(-17)"><g transform="translate(-150.0,-150.0)"><rect x="21.000000000000004" y="21.000000000000004" width="300" height="300" rx="60.0" fill="#111"/><rect width="300" height="300" rx="60.0" fill="#fff" stroke="#111" stroke-width="26"/><path d="M54.0,36.0 H246.0" stroke="#e9e3e3" stroke-width="15.0" stroke-linecap="round" opacity=".0"/><circle cx="69.0" cy="69.0" r="28.5" fill="#111"/><circle cx="231.0" cy="69.0" r="28.5" fill="#111"/><circle cx="150.0" cy="150.0" r="28.5" fill="#111"/><circle cx="69.0" cy="231.0" r="28.5" fill="#111"/><circle cx="231.0" cy="231.0" r="28.5" fill="#111"/></g></g><g transform="translate(700,575) rotate(14)"><g transform="translate(-150.0,-150.0)"><rect x="21.000000000000004" y="21.000000000000004" width="300" height="300" rx="60.0" fill="#111"/><rect width="300" height="300" rx="60.0" fill="#fff" stroke="#111" stroke-width="26"/><path d="M54.0,36.0 H246.0" stroke="#e9e3e3" stroke-width="15.0" stroke-linecap="round" opacity=".0"/><circle cx="69.0" cy="69.0" r="28.5" fill="#111"/><circle cx="231.0" cy="69.0" r="28.5" fill="#111"/><circle cx="150.0" cy="150.0" r="28.5" fill="#111"/><circle cx="69.0" cy="231.0" r="28.5" fill="#111"/><circle cx="231.0" cy="231.0" r="28.5" fill="#111"/></g></g><g transform="translate(515,405) rotate(4)"><g transform="translate(-165.0,-165.0)"><rect x="23.1" y="23.1" width="330" height="330" rx="66.0" fill="#111"/><rect width="330" height="330" rx="66.0" fill="#fff" stroke="#111" stroke-width="28"/><path d="M59.4,39.6 H270.6" stroke="#e9e3e3" stroke-width="16.5" stroke-linecap="round" opacity=".0"/><circle cx="75.9" cy="75.9" r="31.4" fill="#111"/><circle cx="254.1" cy="75.9" r="31.4" fill="#111"/><circle cx="165.0" cy="165.0" r="31.4" fill="#111"/><circle cx="75.9" cy="254.1" r="31.4" fill="#111"/><circle cx="254.1" cy="254.1" r="31.4" fill="#111"/></g></g></g></svg><h1 class="logo">Yahtzee</h1></div>
@@ -77,6 +84,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-o
       <button class="btn" id="newBtn">New online game</button>
       <form class="join" id="joinForm"><input id="joinCode" maxlength="5" placeholder="CODE" autocomplete="off" aria-label="Game code"><button class="btn ghost" type="submit">Join</button></form>
     </div>
+    <div class="resume" id="resume"></div>
     <p class="note" id="connNote" style="color:#fff;margin:16px 0 0">Connecting…</p>
   </div></div>
   <style>
@@ -668,8 +676,11 @@ function renderLists(){
     return`<button class="gitem" data-code="${esc(g.code)}"><span><b>${esc(g.code)}</b> · ${esc(opp?'vs '+who:who)}</span><span>${tag}</span></button>`;
   }).join(''):'<p class="empty">None yet. Start one above.</p>';
   const op=open.filter(g=>g.p1!==me&&Date.now()-(g.updated||0)<864e5).sort((a,b)=>(b.updated||0)-(a.updated||0));
+  const act=[...$('myList').querySelectorAll('.gitem')].filter(b=>!/finished/i.test(b.lastElementChild.textContent)).slice(0,3);
+  $('resume').innerHTML=act.length?'<h3>Continue a game</h3>'+act.map(b=>b.outerHTML).join(''):'';
   $('openList').innerHTML=op.length?op.map(g=>`<button class="gitem" data-join="${esc(g.code)}"><span><b>${esc(g.code)}</b> · ${esc(names[g.p1]||'Someone')} is waiting</span><span>Join</span></button>`).join(''):'<p class="empty">No one is waiting right now.</p>';
 }
+$('resume').addEventListener('click',e=>{const b=e.target.closest('.gitem');if(!b)return;const t=$('myList').querySelector(`[data-code="${b.dataset.code}"]`);if(t)t.click()});
 document.querySelector('.lists').addEventListener('click',e=>{
   const b=e.target.closest('.gitem');if(!b)return;
   if(b.dataset.code)(mode==='peer'?peerResume(b.dataset.code):openGame(b.dataset.code));else if(b.dataset.join)joinGame(b.dataset.join);
