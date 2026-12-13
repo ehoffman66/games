@@ -160,7 +160,7 @@ tr.sub td.lbl{font-size:13px}
 tr.tot td{background:var(--gold);color:#111;font:400 22px Anton,sans-serif;height:48px}
 tr.tot td.lbl{font:400 18px Anton,sans-serif}
 .cell{width:100%;height:34px;min-height:34px;border-radius:4px;font:600 18px Oswald,sans-serif;color:var(--red);border:2px dashed currentColor;background:transparent}
-.cell.zero{color:var(--mute)}
+.cell.zero{color:var(--ink);opacity:.7}
 .cell:hover{background:var(--gold);color:#111;border-style:solid;border-color:#111}
 .hint{font:400 12px/1.2 Inter,sans-serif;color:var(--mute);display:none;text-transform:none;letter-spacing:0}
 @media(max-width:520px){td.how,th.how{display:none}.hint{display:block;font-size:13px}td.v,th.v{width:22%}}
@@ -203,15 +203,12 @@ function raw(k,d,joker){
     case 'ch':return total(d);
   }
 }
-// Forced joker rule for extra Yahtzees
+// Any open box can be scored, including for zero. An extra Yahtzee also counts as a
+// full house or straight (joker), and earns the 100 bonus if the Yahtzee box has 50.
 function options(sc,d){
   const open=ALL.filter(k=>sc[k]===undefined);
   const isYz=Math.max(...counts(d))===5;
-  if(!isYz||sc.yz===undefined)return{open,joker:false};
-  const upK=UP[d[0]-1][0];
-  if(sc[upK]===undefined)return{open:[upK],joker:true};
-  const lowOpen=open.filter(k=>LOW.some(l=>l[0]===k));
-  return{open:lowOpen.length?lowOpen:open,joker:true};
+  return{open,joker:isYz&&sc.yz!==undefined};
 }
 function totals(sc,yb){
   const up=UP.reduce((a,u)=>a+(sc[u[0]]||0),0);
