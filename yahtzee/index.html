@@ -133,6 +133,10 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-o
 .rollrow{display:flex;justify-content:center;gap:12px;align-items:center;margin-top:12px}
 .rollrow .btn{font-size:22px;padding:10px 38px}
 .pips{display:flex;gap:6px}.pips i{width:14px;height:14px;border-radius:50%;background:rgba(0,0,0,.3);border:2px solid #111}.pips i.on{background:var(--gold)}
+.wc{display:block;position:relative;margin-top:4px;height:20px;border-radius:4px;background:rgba(0,0,0,.12);overflow:hidden;border:2px solid #111}
+.wc i{position:absolute;inset:0 auto 0 0;background:var(--felt);transition:width .4s}
+.wc em{position:relative;display:block;font:600 13px/16px Oswald,sans-serif;text-transform:uppercase;letter-spacing:.03em;font-style:normal;color:#111;padding-left:6px;text-shadow:0 0 3px #fff,0 0 3px #fff}
+.wcnote{margin:-6px 0 0;padding-bottom:8px;font-size:13px;opacity:.75;text-align:center}.wcnote:empty{display:none}
 .series{margin:-4px 0 0;padding-bottom:12px;font:500 15px Oswald,sans-serif;text-transform:uppercase;letter-spacing:.03em;color:var(--gold);text-align:center}.series:empty{display:none}
 .last{text-align:center;font-size:14px;margin:12px 0 0;min-height:1.4em}
 </style>
@@ -140,6 +144,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-o
   <div class="top"><div class="wrap">
     <div class="bar"><button id="backBtn" aria-label="Back to lobby">← Games</button><h1 class="logo" style="display:flex;align-items:center;gap:8px"><svg class="mark sm" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" aria-hidden="true"><defs><radialGradient id="mbg2" cx="50%" cy="38%" r="75%"><stop offset="0" stop-color="#ef2a31"/><stop offset=".65" stop-color="#d71920"/><stop offset="1" stop-color="#a80f15"/></radialGradient><pattern id="mdots2" width="18" height="18" patternUnits="userSpaceOnUse"><circle cx="9" cy="9" r="2.6" fill="#000" opacity=".10"/></pattern></defs><rect width="1024" height="1024" fill="url(#mbg2)"/><rect width="1024" height="1024" fill="url(#mdots2)"/><g transform="translate(0,28)"><polygon points="512.0,40.0 570.5,175.8 676.6,72.7 678.7,220.6 816.1,165.9 761.4,303.3 909.3,305.4 806.2,411.5 942.0,470.0 806.2,528.5 909.3,634.6 761.4,636.7 816.1,774.1 678.7,719.4 676.6,867.3 570.5,764.2 512.0,900.0 453.5,764.2 347.4,867.3 345.3,719.4 207.9,774.1 262.6,636.7 114.7,634.6 217.8,528.5 82.0,470.0 217.8,411.5 114.7,305.4 262.6,303.3 207.9,165.9 345.3,220.6 347.4,72.7 453.5,175.8" fill="#111" transform="translate(14,14)"/><polygon points="512.0,40.0 570.5,175.8 676.6,72.7 678.7,220.6 816.1,165.9 761.4,303.3 909.3,305.4 806.2,411.5 942.0,470.0 806.2,528.5 909.3,634.6 761.4,636.7 816.1,774.1 678.7,719.4 676.6,867.3 570.5,764.2 512.0,900.0 453.5,764.2 347.4,867.3 345.3,719.4 207.9,774.1 262.6,636.7 114.7,634.6 217.8,528.5 82.0,470.0 217.8,411.5 114.7,305.4 262.6,303.3 207.9,165.9 345.3,220.6 347.4,72.7 453.5,175.8" fill="#ffd400" stroke="#111" stroke-width="14" stroke-linejoin="round"/><g transform="translate(330,560) rotate(-17)"><g transform="translate(-150.0,-150.0)"><rect x="21.000000000000004" y="21.000000000000004" width="300" height="300" rx="60.0" fill="#111"/><rect width="300" height="300" rx="60.0" fill="#fff" stroke="#111" stroke-width="26"/><path d="M54.0,36.0 H246.0" stroke="#e9e3e3" stroke-width="15.0" stroke-linecap="round" opacity=".0"/><circle cx="69.0" cy="69.0" r="28.5" fill="#111"/><circle cx="231.0" cy="69.0" r="28.5" fill="#111"/><circle cx="150.0" cy="150.0" r="28.5" fill="#111"/><circle cx="69.0" cy="231.0" r="28.5" fill="#111"/><circle cx="231.0" cy="231.0" r="28.5" fill="#111"/></g></g><g transform="translate(700,575) rotate(14)"><g transform="translate(-150.0,-150.0)"><rect x="21.000000000000004" y="21.000000000000004" width="300" height="300" rx="60.0" fill="#111"/><rect width="300" height="300" rx="60.0" fill="#fff" stroke="#111" stroke-width="26"/><path d="M54.0,36.0 H246.0" stroke="#e9e3e3" stroke-width="15.0" stroke-linecap="round" opacity=".0"/><circle cx="69.0" cy="69.0" r="28.5" fill="#111"/><circle cx="231.0" cy="69.0" r="28.5" fill="#111"/><circle cx="150.0" cy="150.0" r="28.5" fill="#111"/><circle cx="69.0" cy="231.0" r="28.5" fill="#111"/><circle cx="231.0" cy="231.0" r="28.5" fill="#111"/></g></g><g transform="translate(515,405) rotate(4)"><g transform="translate(-165.0,-165.0)"><rect x="23.1" y="23.1" width="330" height="330" rx="66.0" fill="#111"/><rect width="330" height="330" rx="66.0" fill="#fff" stroke="#111" stroke-width="28"/><path d="M59.4,39.6 H270.6" stroke="#e9e3e3" stroke-width="16.5" stroke-linecap="round" opacity=".0"/><circle cx="75.9" cy="75.9" r="31.4" fill="#111"/><circle cx="254.1" cy="75.9" r="31.4" fill="#111"/><circle cx="165.0" cy="165.0" r="31.4" fill="#111"/><circle cx="75.9" cy="254.1" r="31.4" fill="#111"/><circle cx="254.1" cy="254.1" r="31.4" fill="#111"/></g></g></g></svg>Yahtzee</h1><span class="code" id="codeTag"></span></div>
     <div class="players" id="players"></div>
+    <p class="wcnote" id="wcNote"></p>
     <p class="series" id="series"></p>
   </div></div>
   <div class="tray"><div class="wrap">
@@ -291,6 +296,76 @@ function totals(sc,yb){
 }
 const filled=sc=>ALL.every(k=>sc[k]!==undefined);
 
+/* ---------- Win chance: simulate the rest of the game many times ----------
+   Each player's remaining boxes are played out with a sensible strategy, starting
+   from the dice already on the table for whoever is mid-turn. The win chance is how
+   often that player's final total comes out ahead (ties count half). */
+const BASE={ones:2.1,twos:5.3,threes:8.6,fours:12.2,fives:15.7,sixes:19.2,k3:21.7,k4:13.1,fh:22.6,ss:29.5,ls:32.7,yz:16.9,ch:22};
+const r6=()=>1+(Math.random()*6|0);
+function simKeep(d,sc){
+  const c=counts(d),m=Math.max(...c);
+  if(m<3&&(sc.ls===undefined||sc.ss===undefined)){
+    const s=new Set(d);let best=[],run=[];
+    for(let v=1;v<=6;v++){if(s.has(v))run.push(v);else run=[];if(run.length>best.length)best=run.slice()}
+    if(best.length>=3){const used=new Set();return d.map(v=>{if(best.includes(v)&&!used.has(v)){used.add(v);return true}return false})}
+  }
+  if(m===1)return d.map(v=>v>=5);
+  let face=0,bm=-1;for(let v=6;v>=1;v--)if(c[v]>bm){bm=c[v];face=v}
+  return d.map(v=>v===face);
+}
+function simChoose(d,sc){
+  const opt=options(sc,d);let best=null,bv=-1e9;
+  for(const k of opt.open){
+    const v=raw(k,d,opt.joker),u=UP.find(x=>x[0]===k);
+    let w=v-BASE[k];if(u&&v>=3*u[2])w+=4;if(k==='yz'&&v===50)w+=12;
+    if(w>bv){bv=w;best=k}
+  }
+  return{k:best,v:raw(best,d,opt.joker)};
+}
+function simTurn(sc,yb,d,rolls){
+  d=d.slice();
+  if(rolls===0){d=d.map(r6);rolls=1}
+  while(rolls<3){
+    const c=counts(d);
+    if(Math.max(...c)===5||(sc.ls===undefined&&run(d,5)))break;
+    const keep=simKeep(d,sc);d=d.map((v,i)=>keep[i]?v:r6());rolls++;
+  }
+  const isYz=Math.max(...counts(d))===5;
+  if(isYz&&sc.yz===50)yb++;
+  const ch=simChoose(d,sc);sc[ch.k]=ch.v;return yb;
+}
+function simFinals(sc0,yb0,d,rolls,n){
+  const out=new Array(n);
+  for(let i=0;i<n;i++){
+    const sc={...sc0};let yb=yb0,first=true;
+    while(!filled(sc)){yb=simTurn(sc,yb,first?d:[0,0,0,0,0],first?rolls:0);first=false}
+    out[i]=totals(sc,yb).all;
+  }
+  return out.sort((a,b)=>a-b);
+}
+let wcCache={key:'',val:null,code:null},wcTimer=null;
+function winChance(st){
+  if(st.status!=='playing'||!st.players[0]||!st.players[1])return null;
+  const key=JSON.stringify([st.scores,st.yb,st.dice,st.rolls,st.turn]);
+  if(wcCache.key===key)return wcCache.val;
+  // work it out just after this frame so taps never wait on it; show the last value meanwhile
+  clearTimeout(wcTimer);
+  wcTimer=setTimeout(()=>{if(cur===st||(cur&&JSON.stringify([cur.scores,cur.yb,cur.dice,cur.rolls,cur.turn])===key)){wcCompute(st,key);render()}},40);
+  return wcCache.code===(st.code||'local')?wcCache.val:null;
+}
+function wcCompute(st,key){
+  const n=1200,F=[0,1].map(i=>{
+    const mid=i===st.turn&&st.rolls>0;
+    return simFinals(st.scores[i],st.yb[i],mid?st.dice:[0,0,0,0,0],mid?st.rolls:0,n);
+  });
+  // compare every simulated final of player 0 against every one of player 1
+  let w=0,j=0,k=0;const B=F[1];
+  for(const a of F[0]){while(j<n&&B[j]<a)j++;k=j;while(k<n&&B[k]===a)k++;w+=j+(k-j)/2}
+  const p0=w/(n*n),val=[p0,1-p0];
+  wcCache={key,val,code:st.code||'local'};return val;
+}
+const pct=p=>p>.995?'99%+':p<.005?'<1%':Math.round(p*100)+'%';
+
 let db=null,user=null,me=null,local=false,cur=null,unsub=null,shownDice='',names={};
 let mode='db',myName='',baseMe=null;
 const normName=n=>String(n||'').trim().toLowerCase();
@@ -321,7 +396,9 @@ function render(){
   const mine=myIdx(st),myTurn=isMyTurn(st);
   $('codeTag').textContent=local?'Local':st.code;
   const T=[0,1].map(i=>totals(st.scores[i],st.yb[i]));
-  $('players').innerHTML=[0,1].map(i=>`<div class="pl ${st.status==='playing'&&st.turn===i?'turn':''}"><small>${esc(nameOf(st,i))}</small><b>${T[i].all}</b></div>`).join('');
+  const WC=winChance(st);
+  $('players').innerHTML=[0,1].map(i=>`<div class="pl ${st.status==='playing'&&st.turn===i?'turn':''}"><small>${esc(nameOf(st,i))}</small><b>${T[i].all}</b>${WC?`<span class="wc"><i style="width:${Math.round(WC[i]*100)}%"></i><em>${pct(WC[i])} to win</em></span>`:''}</div>`).join('');
+  $('wcNote').textContent=WC?'Win chance plays out the boxes each player has left, not just the score.':'';
   $('h0').textContent=nameOf(st,0).replace(' (you)','');$('h1').textContent=nameOf(st,1).replace(' (you)','');
 
   // dice
