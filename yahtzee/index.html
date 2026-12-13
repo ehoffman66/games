@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Yahtzee online</title>
-<meta name="claude:search" content="A two-player online Yahtzee dice game. Create a game, share the four-letter code, and take turns rolling five dice up to three times, holding the ones you want and filling in a classic 13-box score card. Red felt dice tray with white dice and a ruled score pad; also playable pass-and-play on one device.">
+<meta name="claude:search" content="A two-player online Yahtzee dice game. Create a game, share the game code, and take turns rolling five dice up to three times, holding the ones you want and filling in a classic 13-box score card. Red felt dice tray with white dice and a ruled score pad; also playable pass-and-play on one device.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Anton&family=Oswald:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -63,12 +63,12 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-o
 <section id="lobby">
   <div class="hero"><div class="wrap">
     <h1 class="logo">Yahtzee</h1>
-    <p>Roll five dice, fill the score card, beat your friend. Start a game and send them the four-letter code.</p>
+    <p>Roll five dice, fill the score card, beat your friend. Start a game and send them the code.</p>
     <div class="hdice" id="heroDice"></div>
     <label class="namef peer-only">Your name<input id="nameIn" maxlength="20" autocomplete="nickname" placeholder="So your friend knows it's you"></label>
     <div class="acts">
       <button class="btn" id="newBtn">New online game</button>
-      <form class="join" id="joinForm"><input id="joinCode" maxlength="4" placeholder="CODE" autocomplete="off" aria-label="Game code"><button class="btn ghost" type="submit">Join</button></form>
+      <form class="join" id="joinForm"><input id="joinCode" maxlength="5" placeholder="CODE" autocomplete="off" aria-label="Game code"><button class="btn ghost" type="submit">Join</button></form>
     </div>
     <p class="note" id="connNote" style="color:#fff;margin:16px 0 0">Connecting…</p>
   </div></div>
@@ -222,7 +222,7 @@ function totals(sc,yb){
 const filled=sc=>ALL.every(k=>sc[k]!==undefined);
 
 let db=null,user=null,me=null,local=false,cur=null,unsub=null,shownDice='',names={};
-let mode='db',T=null,role=null,peerOn=false,myName='';
+let mode='db',myName='';
 const LS={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 const fresh=()=>({dice:[0,0,0,0,0],held:[false,false,false,false,false],rolls:0});
 
@@ -242,7 +242,7 @@ function nameOf(st,i){
   return id===me?n+' (you)':n;
 }
 const myIdx=st=>local?st.turn:st.players.indexOf(me);
-const isMyTurn=st=>st.status==='playing'&&(local||(st.players[st.turn]===me&&(mode!=='peer'||peerOn)));
+const isMyTurn=st=>st.status==='playing'&&(local||st.players[st.turn]===me);
 
 /* ---------- Game view ---------- */
 function render(){
@@ -269,18 +269,17 @@ function render(){
   rb.textContent=st.rolls===0?'Roll':left?'Roll again':'Pick a box';
   rb.parentElement.classList.toggle('hide',st.status!=='playing'&&!(mode==='peer'&&st.status==='waiting'));
   rb.classList.toggle('hide',st.status!=='playing');$('pips').classList.toggle('hide',st.status!=='playing');
-  $('shareBtn').classList.toggle('hide',!(mode==='peer'&&st.status==='waiting'&&T));
+  $('shareBtn').classList.toggle('hide',!(mode==='peer'&&st.status==='waiting'));
 
   let s='';
   const pturn=st.players[st.turn]===me;
-  if(st.status==='waiting')s=mode==='peer'&&!T?'Opening the game…':`Waiting for a friend · code ${st.code}`;
-  else if(mode==='peer'&&!local&&!peerOn&&st.status==='playing')s=role==='host'?'Waiting for your friend to reconnect…':'Connecting to your friend…';
+  if(st.status==='waiting')s=`Waiting for a friend · code ${st.code}`;
   else if(st.status==='done')s='Game over';
   else if(myTurn)s=local?`${nameOf(st,st.turn)}'s turn`:(st.rolls===0?'Your turn — roll the dice':left?`Tap dice to hold · ${left} roll${left>1?'s':''} left`:'Choose a box to score');
   else if(mine<0)s=`Watching · ${nameOf(st,st.turn)} is playing`;
   else s=`${nameOf(st,st.turn)} is rolling…`;
   $('status').textContent=s;
-  $('last').textContent=st.last?`${nameOf(st,st.last.p).replace(' (you)','')} scored ${st.last.v} in ${st.last.l}${st.last.b?' + 100 Yahtzee bonus':''}`:'';
+  $('last').textContent=mode==='peer'&&!local&&relay&&!relay.connected()?'Reconnecting to the game server…':st.last?`${nameOf(st,st.last.p).replace(' (you)','')} scored ${st.last.v} in ${st.last.l}${st.last.b?' + 100 Yahtzee bonus':''}`:'';
 
   // sheet
   const canPick=myTurn&&st.rolls>0;
@@ -390,7 +389,7 @@ function save(st){
   if(mode==='peer'&&!local)st.v=(st.v||0)+1;
   cur=st;render();
   if(local)return;
-  if(mode==='peer'){peerPersist(st);if(T)T.send({t:'state',st});recordLocal(st);return}
+  if(mode==='peer'){peerPersist(st);if(relay)relay.pub(st.code,st);recordLocal(st);return}
   setTimeout(()=>recordIfDone(cur),0);
   const snapshot=JSON.parse(JSON.stringify(st));
   saving=saving.then(()=>db.doc('games/'+st.code).set(snapshot)).catch(e=>toast('Could not save that move. Check your access to this page.'));
@@ -433,7 +432,7 @@ $('rematchBtn').onclick=()=>{
 };
 
 /* ---------- Navigation ---------- */
-function closeT(){if(T){try{T.close()}catch(e){}}T=null;peerOn=false;clearTimeout(closeT.w)}
+function closeT(){if(relay&&openCode)relay.unsub(openCode);openCode=null;clearTimeout(closeT.w)}
 function showLobby(){
   if(unsub){try{unsub()}catch(e){}unsub=null}
   closeT();if(mode==='peer')renderLists();
@@ -486,7 +485,7 @@ async function newGame(){
 }
 async function joinGame(code){
   code=code.toUpperCase().replace(/[^A-Z]/g,'');
-  if(code.length!==4){toast('Codes are 4 letters');return}
+  if(code.length!==(mode==='peer'?5:4)){toast(mode==='peer'?'Codes are 5 letters':'Codes are 4 letters');return}
   if(mode==='peer')return peerJoin(code);
   if(!db||!me){toast('Online play is still connecting…');return}
   try{
@@ -525,32 +524,71 @@ document.querySelector('.lists').addEventListener('click',e=>{
 });
 const docs=snap=>snap.docs.map(d=>d.data());
 
-/* ---------- Peer-to-peer online play (outside Claude) ---------- */
-const PEER_PREFIX='ehoffman66-yahtzee-';
+/* ---------- Online play outside Claude: relayed through public MQTT brokers ----------
+   Each game's latest state is a retained message on its own topic, so players can
+   join or come back at any time; the higher version number wins. */
+const TOPIC='ehoffman66-yahtzee/v1/';
+const BROKERS=['wss://broker.hivemq.com:8884/mqtt','wss://broker.emqx.io:8084/mqtt'];
+let relay=null,relayP=null,openCode=null;
 function loadScript(urls){return new Promise((res,rej)=>{const tryAt=i=>{if(i>=urls.length)return rej(new Error('load'));const sc=document.createElement('script');sc.src=urls[i];sc.onload=res;sc.onerror=()=>{sc.remove();tryAt(i+1)};document.head.appendChild(sc)};tryAt(0)})}
-async function peerTransport(code,r,onMsg,onPeer){
-  if(!window.Peer)await loadScript(['https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js','https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js']);
-  const hid=PEER_PREFIX+code.toLowerCase();
-  return new Promise((res,rej)=>{
-    const peer=r==='host'?new Peer(hid):new Peer();let conn=null,opened=false,closed=false;
-    const wire=c=>{conn=c;c.on('data',d=>{try{onMsg(typeof d==='string'?JSON.parse(d):d)}catch(e){}});c.on('open',()=>onPeer('join'));c.on('close',()=>{if(conn===c){conn=null;onPeer('left')}});c.on('error',()=>{})};
-    const api={send(m){if(conn&&conn.open)try{conn.send(m)}catch(e){}},close(){closed=true;try{peer.destroy()}catch(e){}},
-      retry(){if(r==='guest'&&!closed&&opened&&!(conn&&conn.open))wire(peer.connect(hid,{reliable:true,serialization:'json'}))}};
-    peer.on('open',()=>{opened=true;if(r==='guest')wire(peer.connect(hid,{reliable:true,serialization:'json'}));res(api)});
-    if(r==='host')peer.on('connection',c=>{if(conn&&conn.open){c.on('open',()=>{try{c.send({t:'full'})}catch(e){}setTimeout(()=>c.close(),300)});return}wire(c)});
-    peer.on('error',e=>{if(!opened){try{peer.destroy()}catch(x){}rej(e)}else if(e&&e.type==='peer-unavailable')onPeer('nohost')});
-    peer.on('disconnected',()=>{if(!closed)try{peer.reconnect()}catch(e){}});
+async function mqttRelay(){
+  if(!window.mqtt)await loadScript(['https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js','https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js']);
+  const M=window.mqtt&&(window.mqtt.connect?window.mqtt:window.mqtt.default);
+  if(!M||!M.connect)throw new Error('mqtt');
+  const subs=new Set();
+  const clients=BROKERS.map(url=>{
+    const c=M.connect(url,{clientId:'yz_'+Math.random().toString(16).slice(2,12),keepalive:30,reconnectPeriod:2500,connectTimeout:10000,clean:true});
+    c.on('connect',()=>{subs.forEach(t=>c.subscribe(t,{qos:1}));relayStatus()});
+    c.on('close',relayStatus);c.on('offline',relayStatus);c.on('error',()=>{});
+    c.on('message',(topic,buf)=>{let st;try{st=JSON.parse(buf.toString())}catch(e){return}relayState(topic.split('/')[2],st)});
+    return c;
   });
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)clients.forEach(c=>{if(!c.connected)try{c.reconnect()}catch(e){}})});
+  return{
+    connected:()=>clients.some(c=>c.connected),
+    sub(code){const t=TOPIC+code+'/state';subs.add(t);clients.forEach(c=>{if(c.connected)c.subscribe(t,{qos:1})})},
+    unsub(code){const t=TOPIC+code+'/state';subs.delete(t);clients.forEach(c=>{if(c.connected)c.unsubscribe(t)})},
+    pub(code,st){const m=JSON.stringify(st);clients.forEach(c=>c.publish(TOPIC+code+'/state',m,{qos:1,retain:true}))}
+  };
 }
 // two tabs of one browser, for testing: localStorage yz-nettest = true
-function chanTransport(code,r,onMsg,onPeer){const ch=new BroadcastChannel('yz-'+code);let joined=false;
-  ch.onmessage=e=>{const d=e.data;if(!d||d.r===r)return;if(d.hi&&!joined){joined=true;ch.postMessage({r,hi:1});onPeer('join')}if(d.bye){joined=false;onPeer('left');return}if(d.m&&joined)onMsg(d.m)};
-  ch.postMessage({r,hi:1});return Promise.resolve({send(m){ch.postMessage({r,m})},close(){ch.postMessage({r,bye:1});ch.close()},retry(){ch.postMessage({r,hi:1})}})}
-const netOpen=(code,r)=>(LS.get('yz-nettest',false)?chanTransport:peerTransport)(code,r,peerMsg,peerEvent);
+function testRelay(){
+  const ch=new BroadcastChannel('yz-relay'),subs=new Set();
+  ch.onmessage=e=>{const d=e.data||{};if(subs.has(d.code))relayState(d.code,d.st)};
+  return{connected:()=>true,
+    sub(code){subs.add(code);const r=LS.get('yz-retained-'+code,null);if(r)setTimeout(()=>relayState(code,r),60)},
+    unsub(code){subs.delete(code)},
+    pub(code,st){LS.set('yz-retained-'+code,st);ch.postMessage({code,st})}};
+}
+function getRelay(){
+  if(relay)return Promise.resolve(relay);
+  if(!relayP)relayP=(LS.get('yz-nettest',false)?Promise.resolve(testRelay()):mqttRelay()).then(r=>relay=r,e=>{relayP=null;throw e});
+  return relayP;
+}
+function relayStatus(){if(cur&&!local)render()}
+const validState=st=>st&&typeof st==='object'&&Array.isArray(st.players)&&st.players.length===2&&Array.isArray(st.scores)&&Array.isArray(st.dice)&&Array.isArray(st.held)&&Array.isArray(st.yb);
 
+function relayState(code,st){
+  if(code!==openCode||!validState(st)||st.code!==code)return;
+  clearTimeout(closeT.w);
+  if(!st.players.includes(me)){
+    if(cur&&cur.players.includes(me)&&(st.v||0)<=(cur.v||0))return;
+    if(st.status==='waiting'&&st.p1&&st.p1!==me){
+      const n=JSON.parse(JSON.stringify(st));
+      n.p2=me;n.players=[st.p1,me];n.names=Object.assign({},n.names,{[me]:myName||'Friend'});n.status='playing';
+      cur=st;save(n);return;
+    }
+    toast('That game already has two players.');showLobby();return;
+  }
+  if(cur&&cur.code===code&&cur.players.includes(me)&&(st.v||0)<=(cur.v||0))return;
+  if(myName&&st.names&&st.names[me]!==myName&&st.status!=='done'){
+    const n=JSON.parse(JSON.stringify(st));n.names[me]=myName;cur=st;save(n);return;
+  }
+  cur=st;peerPersist(cur);render();recordLocal(cur);
+}
 function peerPersist(st){
   if(!st||!st.code)return;
-  const g=LS.get('yz-games',{});g[st.code]={st,role};
+  const g=LS.get('yz-games',{});g[st.code]={st,role:'player'};
   const keep=Object.values(g).sort((a,b)=>(b.st.updated||0)-(a.st.updated||0)).slice(0,20);
   const out={};keep.forEach(x=>out[x.st.code]=x);LS.set('yz-games',out);
   if(st.names){Object.assign(names,st.names);LS.set('yz-names',names)}
@@ -561,68 +599,36 @@ function needName(){
   LS.set('yz-name',myName);return false;
 }
 function setHash(code){const h='#join-'+code;if(location.hash!==h)history.replaceState(null,'',h)}
-function peerEvent(ev){
-  if(ev==='join'){peerOn=true;if(role==='guest'&&T)T.send({t:'hi',id:me,name:myName,st:cur&&cur.v?cur:null});if(role==='host'&&cur&&cur.status==='playing')T.send({t:'state',st:cur})}
-  else if(ev==='left'){peerOn=false;toast(role==='host'?'Your friend disconnected. They can rejoin with the same code.':'Lost the connection to your friend.');if(role==='guest'){clearTimeout(closeT.w);closeT.w=setTimeout(()=>T&&T.retry&&T.retry(),3000)}}
-  else if(ev==='nohost'){peerOn=false;$('status').textContent='No one is hosting that game right now. Your friend needs to have it open.';clearTimeout(closeT.w);closeT.w=setTimeout(()=>T&&T.retry&&T.retry(),6000)}
-  render();
+function newCode(){const A='ABCDEFGHJKMNPQRSTUVWXYZ';return[...Array(5)].map(()=>A[Math.floor(Math.random()*A.length)]).join('')}
+function blankGame(code){
+  showGame();
+  $('codeTag').textContent=code;$('players').innerHTML='';$('series').textContent='';$('rows').innerHTML='';$('dice').innerHTML='';$('last').textContent='';
+  $('banner').classList.add('hide');$('rollBtn').parentElement.classList.add('hide');
 }
-function peerMsg(m){
-  if(!m||typeof m!=='object')return;
-  if(m.t==='full'){toast('That game already has two players.');showLobby();return}
-  if(m.t==='hi'&&role==='host'&&cur){
-    const id=String(m.id||'').slice(0,40),nm=String(m.name||'').slice(0,20);if(!id)return;
-    if(m.st&&m.st.code===cur.code&&(m.st.v||0)>(cur.v||0)&&Array.isArray(m.st.players)&&m.st.players.includes(me)){cur=m.st;peerPersist(cur)}
-    if(cur.status==='waiting'&&id!==me){
-      const st=copy();st.p2=id;st.players=[me,id];st.names=Object.assign({},st.names,{[id]:nm||'Friend'});st.status='playing';save(st);
-    }else if(cur.players.includes(id)){
-      if(nm&&cur.names[id]!==nm){const st=copy();st.names[id]=nm;save(st)}else T.send({t:'state',st:cur});
-    }else T.send({t:'full'});
-    return;
-  }
-  if(m.t==='state'&&m.st&&Array.isArray(m.st.players)){
-    const st=m.st;
-    if(cur&&st.code!==cur.code)return;
-    if(cur&&(st.v||0)<=(cur.v||0))return;
-    if(!st.players.includes(me)){toast('That game already has two players.');showLobby();return}
-    cur=st;peerPersist(cur);render();recordLocal(cur);
-  }
-}
-function newCode(){const A='ABCDEFGHJKMNPQRSTUVWXYZ';return[...Array(4)].map(()=>A[Math.floor(Math.random()*A.length)]).join('')}
-async function peerHost(code,st,tries=0){
-  closeT();local=false;shownDice='';role='host';
-  cur=st||Object.assign({code,p1:me,p2:null,players:[me,null],names:{[me]:myName},status:'waiting',turn:0,starter:0,round:1,v:1,scores:[{},{}],yb:[0,0],last:null,created:Date.now(),updated:Date.now()},fresh());
-  if(cur.names&&cur.names[me]!==myName&&myName)cur.names[me]=myName;
-  showGame();setHash(cur.code);render();
-  try{
-    const t=await netOpen(cur.code,'host');
-    if(!cur||cur.code!==code||role!=='host'){t.close();return}
-    T=t;peerPersist(cur);render();
-  }catch(e){
-    const taken=e&&e.type==='unavailable-id';
-    if(taken&&!st&&tries<3)return peerHost(newCode(),null,tries+1);
-    $('status').textContent=taken?'This game is already open in another tab or on another device.':'Couldn’t reach the game server. Check your connection and try again.';
-  }
-}
-function peerNew(){if(needName())return;peerHost(newCode(),null)}
-async function peerJoin(code){
-  if(needName())return;
-  closeT();local=false;shownDice='';role='guest';
+async function peerOpen(code,fresh0){
+  closeT();local=false;shownDice='';openCode=code;
   const saved=LS.get('yz-games',{})[code];
-  cur=saved&&saved.role==='guest'?saved.st:null;
-  showGame();setHash(code);
-  if(cur)render();else{$('codeTag').textContent=code;$('players').innerHTML='';$('series').textContent='';$('rows').innerHTML='';$('dice').innerHTML='';$('last').textContent='';$('banner').classList.add('hide');$('rollBtn').parentElement.classList.add('hide');$('status').textContent='Connecting to game '+code+'…'}
+  cur=fresh0||(saved&&saved.st.players.includes(me)?saved.st:null);
+  setHash(code);
+  if(cur){showGame();render()}else{blankGame(code);$('status').textContent='Connecting to game '+code+'…'}
   try{
-    const t=await netOpen(code,'guest');
-    if(role!=='guest'||(cur&&cur.code!==code)){t.close();return}
-    T=t;
-    clearTimeout(closeT.w);closeT.w=setTimeout(()=>{if(!peerOn&&T)$('status').textContent='Still looking for game '+code+'. Check the code, and that your friend has the game open.'},9000);
-  }catch(e){$('status').textContent='Couldn’t reach the game server. Check your connection and try again.'}
+    const r=await getRelay();
+    if(openCode!==code)return;
+    r.sub(code);
+    if(fresh0)save(JSON.parse(JSON.stringify(fresh0)));
+    if(!cur){clearTimeout(closeT.w);closeT.w=setTimeout(()=>{if(openCode===code&&!cur)$('status').textContent='No game found with code '+code+'. Check the code with your friend.'},10000)}
+    render();
+  }catch(e){if(openCode===code)$('status').textContent='Couldn’t reach the game server. Check your connection and try again.'}
 }
+function peerNew(){
+  if(needName())return;
+  const code=newCode();
+  peerOpen(code,Object.assign({code,p1:me,p2:null,players:[me,null],names:{[me]:myName},status:'waiting',turn:0,starter:0,round:1,v:0,scores:[{},{}],yb:[0,0],last:null,created:Date.now(),updated:Date.now()},fresh()));
+}
+function peerJoin(code){if(needName())return;peerOpen(code,null)}
 function peerResume(code){
-  const g=LS.get('yz-games',{})[code];if(!g)return;
-  if(!myName){myName=$('nameIn').value.trim()||g.st.names&&g.st.names[me]||'';}
-  if(g.role==='host')peerHost(code,g.st);else peerJoin(code);
+  if(!myName)myName=$('nameIn').value.trim();
+  peerOpen(code,null);
 }
 $('shareBtn').onclick=async()=>{
   if(!cur)return;
@@ -636,11 +642,11 @@ function peerBoot(){
   $('nameIn').addEventListener('input',()=>{myName=$('nameIn').value.trim().slice(0,20);LS.set('yz-name',myName)});
   names=LS.get('yz-names',{});if(myName)names[me]=myName;
   results=LS.get('yz-results',[]);
-  mine1=Object.values(LS.get('yz-games',{})).map(x=>x.st);
-  $('connNote').textContent='Start a game, then send your friend the code or the invite link. Keep the page open while you play.';
+  $('connNote').textContent='Start a game and send your friend the invite link or code. You don’t both need to be on at the same time; your moves wait for them.';
   renderLists();renderRecords();
-  const h=location.hash.match(/^#join-([A-Z]{4})$/);
-  if(h){const g=LS.get('yz-games',{})[h[1]];if(g&&g.role==='host')peerHost(h[1],g.st);else{$('joinCode').value=h[1];if(myName)peerJoin(h[1]);else{toast('Enter your name, then tap Join');$('nameIn').focus()}}}
+  getRelay().catch(()=>{});
+  const h=location.hash.match(/^#join-([A-Z]{4,5})$/);
+  if(h){const g=LS.get('yz-games',{})[h[1]];if(g)peerOpen(h[1],null);else{$('joinCode').value=h[1];if(myName)peerJoin(h[1]);else{toast('Enter your name, then tap Join');$('nameIn').focus()}}}
 }
 
 /* ---------- Boot ---------- */
