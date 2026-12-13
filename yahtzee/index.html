@@ -56,15 +56,17 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-o
 .gitem span:last-child{font:600 14px Oswald,sans-serif;text-transform:uppercase}
 .empty{color:var(--mute);font-size:15px;margin:0}
 .note{color:var(--mute);font-size:14px}
-.offline .online-only{display:none!important}body:not(.offline) .offline-only{display:none!important}
+.peer .db-only{display:none!important}body:not(.peer) .peer-only{display:none!important}
+.namef{display:flex;flex-direction:column;gap:4px;margin-bottom:14px;font:600 14px Oswald,sans-serif;text-transform:uppercase;letter-spacing:.04em}
+.namef input{width:14em;max-width:100%;font:500 18px Inter,sans-serif;text-transform:none;letter-spacing:0;padding:8px 12px;border-radius:6px;border:3px solid #111;background:#fff;color:#111;box-shadow:3px 3px 0 #111}
 </style>
 <section id="lobby">
   <div class="hero"><div class="wrap">
     <h1 class="logo">Yahtzee</h1>
-    <p class="online-only">Roll five dice, fill the score card, beat your friend. Start a game and send them the four-letter code.</p><p class="offline-only">Roll five dice, fill the score card, beat your friend. Pass the phone between turns.</p>
+    <p>Roll five dice, fill the score card, beat your friend. Start a game and send them the four-letter code.</p>
     <div class="hdice" id="heroDice"></div>
-    <div class="acts offline-only"><button class="btn" id="localBtn2">Play pass-and-play</button></div>
-    <div class="acts online-only">
+    <label class="namef peer-only">Your name<input id="nameIn" maxlength="20" autocomplete="nickname" placeholder="So your friend knows it's you"></label>
+    <div class="acts">
       <button class="btn" id="newBtn">New online game</button>
       <form class="join" id="joinForm"><input id="joinCode" maxlength="4" placeholder="CODE" autocomplete="off" aria-label="Game code"><button class="btn ghost" type="submit">Join</button></form>
     </div>
@@ -88,8 +90,8 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-o
   .recent div{display:flex;justify-content:space-between;gap:10px;border-bottom:1px solid var(--line);padding:7px 0}
   .recent em{font:600 15px Oswald,sans-serif;text-transform:uppercase;font-style:normal;color:var(--red)}
   </style>
-  <div class="rec online-only"><div class="wrap">
-    <h2>Records</h2>
+  <div class="rec"><div class="wrap">
+    <h2>Records</h2><p class="note peer-only" style="margin:-6px 0 12px">Kept on this device.</p>
     <div class="stats" id="stats"></div>
     <h3>Head to head</h3><div class="h2h" id="h2h"><p class="empty">Finish a game to start your record.</p></div>
     <h3>Leaderboard</h3>
@@ -97,9 +99,9 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-o
     <h3>Recent results</h3><div class="recent" id="recent"><p class="empty">Nothing yet.</p></div>
     <p class="note">Every finished online game counts, rematches included. Pass-and-play games don't.</p>
   </div></div>
-  <div class="wrap lists online-only">
-    <div class="online-only"><h2>Your games</h2><div class="glist" id="myList"><p class="empty">None yet.</p></div></div>
-    <div class="online-only"><h2>Open games to join</h2><div class="glist" id="openList"><p class="empty">No one is waiting right now.</p></div></div>
+  <div class="wrap lists">
+    <div><h2>Your games</h2><div class="glist" id="myList"><p class="empty">None yet.</p></div></div>
+    <div class="db-only"><h2>Open games to join</h2><div class="glist" id="openList"><p class="empty">No one is waiting right now.</p></div></div>
     <div><h2>Same device</h2><p class="empty" style="margin-bottom:12px">Pass the phone back and forth. Nothing is saved.</p><button class="btn ghost" id="localBtn">Play pass-and-play</button></div>
   </div>
 </section>
@@ -135,7 +137,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-o
   <div class="tray"><div class="wrap">
     <div class="status" id="status"></div>
     <div class="dice" id="dice"></div>
-    <div class="rollrow"><button class="btn" id="rollBtn">Roll</button><div class="pips" id="pips" aria-label="Rolls left"></div></div>
+    <div class="rollrow"><button class="btn" id="rollBtn">Roll</button><button class="btn ghost hide" id="shareBtn">Share invite link</button><div class="pips" id="pips" aria-label="Rolls left"></div></div>
     <p class="last" id="last"></p>
   </div></div>
 
@@ -220,6 +222,8 @@ function totals(sc,yb){
 const filled=sc=>ALL.every(k=>sc[k]!==undefined);
 
 let db=null,user=null,me=null,local=false,cur=null,unsub=null,shownDice='',names={};
+let mode='db',T=null,role=null,peerOn=false,myName='';
+const LS={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 const fresh=()=>({dice:[0,0,0,0,0],held:[false,false,false,false,false],rolls:0});
 
 function toast(msg){const t=$('toast');t.textContent=msg;t.classList.remove('hide');clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.add('hide'),3500)}
@@ -234,11 +238,11 @@ function nameOf(st,i){
   if(local)return'Player '+(i+1);
   const id=st.players[i];
   if(!id)return'Waiting…';
-  const n=names[id]||'Player '+(i+1);
+  const n=(st.names&&st.names[id])||names[id]||'Player '+(i+1);
   return id===me?n+' (you)':n;
 }
 const myIdx=st=>local?st.turn:st.players.indexOf(me);
-const isMyTurn=st=>st.status==='playing'&&(local||st.players[st.turn]===me);
+const isMyTurn=st=>st.status==='playing'&&(local||(st.players[st.turn]===me&&(mode!=='peer'||peerOn)));
 
 /* ---------- Game view ---------- */
 function render(){
@@ -263,10 +267,14 @@ function render(){
   $('pips').innerHTML=[0,1,2].map(i=>`<i class="${i<left?'on':''}"></i>`).join('');
   const rb=$('rollBtn');rb.disabled=!myTurn||left===0;
   rb.textContent=st.rolls===0?'Roll':left?'Roll again':'Pick a box';
-  rb.parentElement.classList.toggle('hide',st.status!=='playing');
+  rb.parentElement.classList.toggle('hide',st.status!=='playing'&&!(mode==='peer'&&st.status==='waiting'));
+  rb.classList.toggle('hide',st.status!=='playing');$('pips').classList.toggle('hide',st.status!=='playing');
+  $('shareBtn').classList.toggle('hide',!(mode==='peer'&&st.status==='waiting'&&T));
 
   let s='';
-  if(st.status==='waiting')s=`Waiting for a friend to join — share code ${st.code}`;
+  const pturn=st.players[st.turn]===me;
+  if(st.status==='waiting')s=mode==='peer'&&!T?'Opening the game…':`Waiting for a friend · code ${st.code}`;
+  else if(mode==='peer'&&!local&&!peerOn&&st.status==='playing')s=role==='host'?'Waiting for your friend to reconnect…':'Connecting to your friend…';
   else if(st.status==='done')s='Game over';
   else if(myTurn)s=local?`${nameOf(st,st.turn)}'s turn`:(st.rolls===0?'Your turn — roll the dice':left?`Tap dice to hold · ${left} roll${left>1?'s':''} left`:'Choose a box to score');
   else if(mine<0)s=`Watching · ${nameOf(st,st.turn)} is playing`;
@@ -320,6 +328,7 @@ function render(){
 /* ---------- Records ---------- */
 let results=[];
 function recordIfDone(st){
+  if(mode==='peer'){recordLocal(st);return}
   if(local||!st||st.status!=='done'||st.recorded||myIdx(st)<0||recordIfDone.busy===st.code+(st.round||1))return;
   recordIfDone.busy=st.code+(st.round||1);
   const T=[0,1].map(i=>totals(st.scores[i],st.yb[i]).all);
@@ -329,6 +338,16 @@ function recordIfDone(st){
   db.doc('results/'+st.code+'-'+(st.round||1)).set(r).then(()=>{
     if(cur&&cur.code===st.code&&(cur.round||1)===(st.round||1)&&!cur.recorded){const s=copy();s.recorded=true;save(s)}
   }).catch(()=>{recordIfDone.busy=null});
+}
+function recordLocal(st){
+  if(local||!st||st.status!=='done'||myIdx(st)<0)return;
+  const key=st.code+'-'+(st.round||1),keys=LS.get('yz-rec-keys',[]);
+  if(keys.includes(key))return;
+  const T=[0,1].map(i=>totals(st.scores[i],st.yb[i]).all);
+  const yz=[0,1].map(i=>(st.scores[i].yz===50?1:0)+st.yb[i]);
+  results.push({code:st.code,round:st.round||1,players:st.players.slice(),scores:T,yz,winner:T[0]===T[1]?null:st.players[T[0]>T[1]?0:1],at:st.updated||Date.now()});
+  keys.push(key);LS.set('yz-rec-keys',keys.slice(-2000));LS.set('yz-results',results.slice(-2000));
+  renderRecords();
 }
 function renderRecords(){
   if(!me)return;
@@ -368,8 +387,10 @@ function renderRecords(){
 let saving=Promise.resolve();
 function save(st){
   st.updated=Date.now();
+  if(mode==='peer'&&!local)st.v=(st.v||0)+1;
   cur=st;render();
   if(local)return;
+  if(mode==='peer'){peerPersist(st);if(T)T.send({t:'state',st});recordLocal(st);return}
   setTimeout(()=>recordIfDone(cur),0);
   const snapshot=JSON.parse(JSON.stringify(st));
   saving=saving.then(()=>db.doc('games/'+st.code).set(snapshot)).catch(e=>toast('Could not save that move. Check your access to this page.'));
@@ -412,8 +433,10 @@ $('rematchBtn').onclick=()=>{
 };
 
 /* ---------- Navigation ---------- */
+function closeT(){if(T){try{T.close()}catch(e){}}T=null;peerOn=false;clearTimeout(closeT.w)}
 function showLobby(){
   if(unsub){try{unsub()}catch(e){}unsub=null}
+  closeT();if(mode==='peer')renderLists();
   cur=null;local=false;shownDice='';
   $('game').classList.add('hide');$('lobby').classList.remove('hide');
   if(location.hash)history.replaceState(null,'',location.pathname+location.search);
@@ -422,9 +445,9 @@ function showLobby(){
 function showGame(){$('lobby').classList.add('hide');$('game').classList.remove('hide');window.scrollTo(0,0)}
 $('backBtn').onclick=showLobby;$('lobbyBtn').onclick=showLobby;
 
-$('localBtn2').onclick=()=>$('localBtn').click();
 $('localBtn').onclick=()=>{
   if(unsub){try{unsub()}catch(e){}unsub=null}
+  closeT();
   local=true;shownDice='';
   cur=Object.assign({code:'',players:['p1','p2'],status:'playing',turn:0,starter:0,scores:[{},{}],yb:[0,0],last:null},fresh());
   showGame();render();
@@ -449,6 +472,7 @@ function openGame(code){
 }
 
 async function newGame(){
+  if(mode==='peer')return peerNew();
   if(!db||!me){toast('Online play is still connecting…');return}
   const A='ABCDEFGHJKMNPQRSTUVWXYZ';
   let code='';
@@ -463,6 +487,7 @@ async function newGame(){
 async function joinGame(code){
   code=code.toUpperCase().replace(/[^A-Z]/g,'');
   if(code.length!==4){toast('Codes are 4 letters');return}
+  if(mode==='peer')return peerJoin(code);
   if(!db||!me){toast('Online play is still connecting…');return}
   try{
     const s=await db.doc('games/'+code).get();
@@ -482,6 +507,7 @@ $('joinForm').addEventListener('submit',e=>{e.preventDefault();joinGame($('joinC
 let mine1=[],mine2=[],open=[];
 function renderLists(){
   if(!me)return;
+  if(mode==='peer')mine1=Object.values(LS.get('yz-games',{})).map(x=>x.st);
   const map={};[...mine1,...mine2].forEach(g=>map[g.code]=g);
   const my=Object.values(map).sort((a,b)=>(b.updated||0)-(a.updated||0)).slice(0,12);
   $('myList').innerHTML=my.length?my.map(g=>{
@@ -495,18 +521,132 @@ function renderLists(){
 }
 document.querySelector('.lists').addEventListener('click',e=>{
   const b=e.target.closest('.gitem');if(!b)return;
-  if(b.dataset.code)openGame(b.dataset.code);else if(b.dataset.join)joinGame(b.dataset.join);
+  if(b.dataset.code)(mode==='peer'?peerResume(b.dataset.code):openGame(b.dataset.code));else if(b.dataset.join)joinGame(b.dataset.join);
 });
 const docs=snap=>snap.docs.map(d=>d.data());
+
+/* ---------- Peer-to-peer online play (outside Claude) ---------- */
+const PEER_PREFIX='ehoffman66-yahtzee-';
+function loadScript(urls){return new Promise((res,rej)=>{const tryAt=i=>{if(i>=urls.length)return rej(new Error('load'));const sc=document.createElement('script');sc.src=urls[i];sc.onload=res;sc.onerror=()=>{sc.remove();tryAt(i+1)};document.head.appendChild(sc)};tryAt(0)})}
+async function peerTransport(code,r,onMsg,onPeer){
+  if(!window.Peer)await loadScript(['https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js','https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js']);
+  const hid=PEER_PREFIX+code.toLowerCase();
+  return new Promise((res,rej)=>{
+    const peer=r==='host'?new Peer(hid):new Peer();let conn=null,opened=false,closed=false;
+    const wire=c=>{conn=c;c.on('data',d=>{try{onMsg(typeof d==='string'?JSON.parse(d):d)}catch(e){}});c.on('open',()=>onPeer('join'));c.on('close',()=>{if(conn===c){conn=null;onPeer('left')}});c.on('error',()=>{})};
+    const api={send(m){if(conn&&conn.open)try{conn.send(m)}catch(e){}},close(){closed=true;try{peer.destroy()}catch(e){}},
+      retry(){if(r==='guest'&&!closed&&opened&&!(conn&&conn.open))wire(peer.connect(hid,{reliable:true,serialization:'json'}))}};
+    peer.on('open',()=>{opened=true;if(r==='guest')wire(peer.connect(hid,{reliable:true,serialization:'json'}));res(api)});
+    if(r==='host')peer.on('connection',c=>{if(conn&&conn.open){c.on('open',()=>{try{c.send({t:'full'})}catch(e){}setTimeout(()=>c.close(),300)});return}wire(c)});
+    peer.on('error',e=>{if(!opened){try{peer.destroy()}catch(x){}rej(e)}else if(e&&e.type==='peer-unavailable')onPeer('nohost')});
+    peer.on('disconnected',()=>{if(!closed)try{peer.reconnect()}catch(e){}});
+  });
+}
+// two tabs of one browser, for testing: localStorage yz-nettest = true
+function chanTransport(code,r,onMsg,onPeer){const ch=new BroadcastChannel('yz-'+code);let joined=false;
+  ch.onmessage=e=>{const d=e.data;if(!d||d.r===r)return;if(d.hi&&!joined){joined=true;ch.postMessage({r,hi:1});onPeer('join')}if(d.bye){joined=false;onPeer('left');return}if(d.m&&joined)onMsg(d.m)};
+  ch.postMessage({r,hi:1});return Promise.resolve({send(m){ch.postMessage({r,m})},close(){ch.postMessage({r,bye:1});ch.close()},retry(){ch.postMessage({r,hi:1})}})}
+const netOpen=(code,r)=>(LS.get('yz-nettest',false)?chanTransport:peerTransport)(code,r,peerMsg,peerEvent);
+
+function peerPersist(st){
+  if(!st||!st.code)return;
+  const g=LS.get('yz-games',{});g[st.code]={st,role};
+  const keep=Object.values(g).sort((a,b)=>(b.st.updated||0)-(a.st.updated||0)).slice(0,20);
+  const out={};keep.forEach(x=>out[x.st.code]=x);LS.set('yz-games',out);
+  if(st.names){Object.assign(names,st.names);LS.set('yz-names',names)}
+}
+function needName(){
+  myName=$('nameIn').value.trim().slice(0,20);
+  if(!myName){toast('Enter your name first');$('nameIn').focus();return true}
+  LS.set('yz-name',myName);return false;
+}
+function setHash(code){const h='#join-'+code;if(location.hash!==h)history.replaceState(null,'',h)}
+function peerEvent(ev){
+  if(ev==='join'){peerOn=true;if(role==='guest'&&T)T.send({t:'hi',id:me,name:myName,st:cur&&cur.v?cur:null});if(role==='host'&&cur&&cur.status==='playing')T.send({t:'state',st:cur})}
+  else if(ev==='left'){peerOn=false;toast(role==='host'?'Your friend disconnected. They can rejoin with the same code.':'Lost the connection to your friend.');if(role==='guest'){clearTimeout(closeT.w);closeT.w=setTimeout(()=>T&&T.retry&&T.retry(),3000)}}
+  else if(ev==='nohost'){peerOn=false;$('status').textContent='No one is hosting that game right now. Your friend needs to have it open.';clearTimeout(closeT.w);closeT.w=setTimeout(()=>T&&T.retry&&T.retry(),6000)}
+  render();
+}
+function peerMsg(m){
+  if(!m||typeof m!=='object')return;
+  if(m.t==='full'){toast('That game already has two players.');showLobby();return}
+  if(m.t==='hi'&&role==='host'&&cur){
+    const id=String(m.id||'').slice(0,40),nm=String(m.name||'').slice(0,20);if(!id)return;
+    if(m.st&&m.st.code===cur.code&&(m.st.v||0)>(cur.v||0)&&Array.isArray(m.st.players)&&m.st.players.includes(me)){cur=m.st;peerPersist(cur)}
+    if(cur.status==='waiting'&&id!==me){
+      const st=copy();st.p2=id;st.players=[me,id];st.names=Object.assign({},st.names,{[id]:nm||'Friend'});st.status='playing';save(st);
+    }else if(cur.players.includes(id)){
+      if(nm&&cur.names[id]!==nm){const st=copy();st.names[id]=nm;save(st)}else T.send({t:'state',st:cur});
+    }else T.send({t:'full'});
+    return;
+  }
+  if(m.t==='state'&&m.st&&Array.isArray(m.st.players)){
+    const st=m.st;
+    if(cur&&st.code!==cur.code)return;
+    if(cur&&(st.v||0)<=(cur.v||0))return;
+    if(!st.players.includes(me)){toast('That game already has two players.');showLobby();return}
+    cur=st;peerPersist(cur);render();recordLocal(cur);
+  }
+}
+function newCode(){const A='ABCDEFGHJKMNPQRSTUVWXYZ';return[...Array(4)].map(()=>A[Math.floor(Math.random()*A.length)]).join('')}
+async function peerHost(code,st,tries=0){
+  closeT();local=false;shownDice='';role='host';
+  cur=st||Object.assign({code,p1:me,p2:null,players:[me,null],names:{[me]:myName},status:'waiting',turn:0,starter:0,round:1,v:1,scores:[{},{}],yb:[0,0],last:null,created:Date.now(),updated:Date.now()},fresh());
+  if(cur.names&&cur.names[me]!==myName&&myName)cur.names[me]=myName;
+  showGame();setHash(cur.code);render();
+  try{
+    const t=await netOpen(cur.code,'host');
+    if(!cur||cur.code!==code||role!=='host'){t.close();return}
+    T=t;peerPersist(cur);render();
+  }catch(e){
+    const taken=e&&e.type==='unavailable-id';
+    if(taken&&!st&&tries<3)return peerHost(newCode(),null,tries+1);
+    $('status').textContent=taken?'This game is already open in another tab or on another device.':'Couldn’t reach the game server. Check your connection and try again.';
+  }
+}
+function peerNew(){if(needName())return;peerHost(newCode(),null)}
+async function peerJoin(code){
+  if(needName())return;
+  closeT();local=false;shownDice='';role='guest';
+  const saved=LS.get('yz-games',{})[code];
+  cur=saved&&saved.role==='guest'?saved.st:null;
+  showGame();setHash(code);
+  if(cur)render();else{$('codeTag').textContent=code;$('players').innerHTML='';$('series').textContent='';$('rows').innerHTML='';$('dice').innerHTML='';$('last').textContent='';$('banner').classList.add('hide');$('rollBtn').parentElement.classList.add('hide');$('status').textContent='Connecting to game '+code+'…'}
+  try{
+    const t=await netOpen(code,'guest');
+    if(role!=='guest'||(cur&&cur.code!==code)){t.close();return}
+    T=t;
+    clearTimeout(closeT.w);closeT.w=setTimeout(()=>{if(!peerOn&&T)$('status').textContent='Still looking for game '+code+'. Check the code, and that your friend has the game open.'},9000);
+  }catch(e){$('status').textContent='Couldn’t reach the game server. Check your connection and try again.'}
+}
+function peerResume(code){
+  const g=LS.get('yz-games',{})[code];if(!g)return;
+  if(!myName){myName=$('nameIn').value.trim()||g.st.names&&g.st.names[me]||'';}
+  if(g.role==='host')peerHost(code,g.st);else peerJoin(code);
+}
+$('shareBtn').onclick=async()=>{
+  if(!cur)return;
+  const url=location.href.split('#')[0]+'#join-'+cur.code,text=`Play me in Yahtzee! Code ${cur.code}`;
+  try{if(navigator.share)await navigator.share({title:'Yahtzee',text,url});else{await navigator.clipboard.writeText(url);toast('Invite link copied')}}catch(e){}
+};
+function peerBoot(){
+  mode='peer';document.body.classList.add('peer');
+  me=LS.get('yz-id',null);if(!me){me='u'+Math.random().toString(36).slice(2,12)+Date.now().toString(36);LS.set('yz-id',me)}
+  myName=LS.get('yz-name','');$('nameIn').value=myName;
+  $('nameIn').addEventListener('input',()=>{myName=$('nameIn').value.trim().slice(0,20);LS.set('yz-name',myName)});
+  names=LS.get('yz-names',{});if(myName)names[me]=myName;
+  results=LS.get('yz-results',[]);
+  mine1=Object.values(LS.get('yz-games',{})).map(x=>x.st);
+  $('connNote').textContent='Start a game, then send your friend the code or the invite link. Keep the page open while you play.';
+  renderLists();renderRecords();
+  const h=location.hash.match(/^#join-([A-Z]{4})$/);
+  if(h){const g=LS.get('yz-games',{})[h[1]];if(g&&g.role==='host')peerHost(h[1],g.st);else{$('joinCode').value=h[1];if(myName)peerJoin(h[1]);else{toast('Enter your name, then tap Join');$('nameIn').focus()}}}
+}
 
 /* ---------- Boot ---------- */
 (async()=>{
   const note=$('connNote');
-  if(!window.claude||!window.claude.use){
-    document.body.classList.add('offline');
-    note.textContent='Online play against a friend and the all-time records work in the Claude version of this game. Here, play pass-and-play on one device.';
-    return;
-  }
+  if(!window.claude||!window.claude.use){peerBoot();return}
   const t=setTimeout(()=>{if(!db)note.textContent='Online play isn’t available right now — pass-and-play still works.'},10000);
   try{[db,user]=await Promise.all([window.claude.use('db'),window.claude.use('user')])}catch(e){}
   clearTimeout(t);
