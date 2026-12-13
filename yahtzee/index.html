@@ -246,7 +246,8 @@ function totals(sc,yb){
 const filled=sc=>ALL.every(k=>sc[k]!==undefined);
 
 let db=null,user=null,me=null,local=false,cur=null,unsub=null,shownDice='',names={};
-let mode='db',myName='';
+let mode='db',myName='',baseMe=null;
+const normName=n=>String(n||'').trim().toLowerCase();
 const LS={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 const fresh=()=>({dice:[0,0,0,0,0],held:[false,false,false,false,false],rolls:0});
 
@@ -368,7 +369,8 @@ function recordLocal(st){
   if(keys.includes(key))return;
   const T=[0,1].map(i=>totals(st.scores[i],st.yb[i]).all);
   const yz=[0,1].map(i=>(st.scores[i].yz===50?1:0)+st.yb[i]);
-  results.push({code:st.code,round:st.round||1,players:st.players.slice(),scores:T,yz,winner:T[0]===T[1]?null:st.players[T[0]>T[1]?0:1],at:st.updated||Date.now()});
+  const mapId=id=>mode==='peer'&&id===me?baseMe:id;
+  results.push({code:st.code,round:st.round||1,players:st.players.map(mapId),scores:T,yz,winner:T[0]===T[1]?null:mapId(st.players[T[0]>T[1]?0:1]),at:st.updated||Date.now()});
   keys.push(key);LS.set('yz-rec-keys',keys.slice(-2000));LS.set('yz-results',results.slice(-2000));
   renderRecords();
 }
@@ -458,6 +460,7 @@ $('rematchBtn').onclick=()=>{
 /* ---------- Navigation ---------- */
 function closeT(){if(relay&&openCode)relay.unsub(openCode);openCode=null;clearTimeout(closeT.w)}
 function showLobby(){
+  if(mode==='peer'&&baseMe)me=baseMe;
   if(unsub){try{unsub()}catch(e){}unsub=null}
   closeT();if(mode==='peer')renderLists();
   cur=null;local=false;shownDice='';
@@ -533,7 +536,9 @@ function renderLists(){
   if(mode==='peer')mine1=Object.values(LS.get('yz-games',{})).map(x=>x.st);
   const map={};[...mine1,...mine2].forEach(g=>map[g.code]=g);
   const my=Object.values(map).sort((a,b)=>(b.updated||0)-(a.updated||0)).slice(0,12);
+  const seats=mode==='peer'?LS.get('yz-seats',{}):{},me0=me;
   $('myList').innerHTML=my.length?my.map(g=>{
+    const me=seats[g.code]||me0;
     const opp=g.players.find(p=>p&&p!==me);
     const who=opp?(names[opp]||'Opponent'):'Waiting for someone to join';
     const tag=g.status==='done'?'Finished':g.status==='waiting'?'Open':g.players[g.turn]===me?'Your turn':'Their turn';
@@ -595,6 +600,14 @@ const validState=st=>st&&typeof st==='object'&&Array.isArray(st.players)&&st.pla
 function relayState(code,st){
   if(code!==openCode||!validState(st)||st.code!==code)return;
   clearTimeout(closeT.w);
+  if(!st.players.includes(me)&&myName&&st.names){
+    const seat=st.players.find(id=>id&&normName(st.names[id])===normName(myName));
+    if(seat){
+      me=seat;const seats=LS.get('yz-seats',{});seats[code]=seat;LS.set('yz-seats',seats);
+      if(!cur||!cur.players.includes(me))cur=null;
+      toast('Welcome back, '+myName+'. You\u2019re back in your seat.');
+    }
+  }
   if(!st.players.includes(me)){
     if(cur&&cur.players.includes(me)&&(st.v||0)<=(cur.v||0))return;
     if(st.status==='waiting'&&st.p1&&st.p1!==me){
@@ -602,7 +615,7 @@ function relayState(code,st){
       n.p2=me;n.players=[st.p1,me];n.names=Object.assign({},n.names,{[me]:myName||'Friend'});n.status='playing';
       cur=st;save(n);return;
     }
-    toast('That game already has two players.');showLobby();return;
+    toast('That game already has two players. To get back into your seat, enter the same name you played with.');showLobby();return;
   }
   if(cur&&cur.code===code&&cur.players.includes(me)&&(st.v||0)<=(cur.v||0))return;
   if(myName&&st.names&&st.names[me]!==myName&&st.status!=='done'){
@@ -630,7 +643,8 @@ function blankGame(code){
   $('banner').classList.add('hide');$('rollBtn').parentElement.classList.add('hide');
 }
 async function peerOpen(code,fresh0){
-  closeT();local=false;shownDice='';openCode=code;
+  closeT();
+  me=(LS.get('yz-seats',{})[code])||baseMe;local=false;shownDice='';openCode=code;
   const saved=LS.get('yz-games',{})[code];
   cur=fresh0||(saved&&saved.st.players.includes(me)?saved.st:null);
   setHash(code);
@@ -662,6 +676,7 @@ $('shareBtn').onclick=async()=>{
 function peerBoot(){
   mode='peer';document.body.classList.add('peer');
   me=LS.get('yz-id',null);if(!me){me='u'+Math.random().toString(36).slice(2,12)+Date.now().toString(36);LS.set('yz-id',me)}
+  baseMe=me;
   myName=LS.get('yz-name','');$('nameIn').value=myName;
   $('nameIn').addEventListener('input',()=>{myName=$('nameIn').value.trim().slice(0,20);LS.set('yz-name',myName)});
   names=LS.get('yz-names',{});if(myName)names[me]=myName;
