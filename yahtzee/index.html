@@ -132,7 +132,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-o
     <div class="alertsbox"><h2>Turn alerts</h2>
       <label class="sw"><input type="checkbox" id="alSound"> <span>Chime and buzz when it’s my turn<small>Works while the game is open on screen.</small></span></label>
       <div class="peer-only">
-        <p class="empty" style="margin:12px 0 10px">Get a phone notification even when the game is closed, through the free ntfy app. One setup covers Yahtzee and Phase 10.</p>
+        <p class="empty" style="margin:12px 0 10px">Get a phone notification even when the game is closed, through the free ntfy app. One setup covers all the games here.</p>
         <div id="ntfyOff"><button class="btn ghost" id="ntfyOn">Set up phone alerts</button></div>
         <div id="ntfySet" class="hide">
           <ol class="steps"><li>Install <a href="https://apps.apple.com/app/id1625396347">ntfy from the App Store</a>. It’s free.</li>
@@ -471,7 +471,7 @@ function setupAlertsUI(){
   const show=()=>{const t=ntfyTopic();$('ntfyOff').classList.toggle('hide',!!t);$('ntfySet').classList.toggle('hide',!t);if(t){$('ntfyTopic').textContent=t;$('ntfyWeb').href='https://ntfy.sh/'+encodeURIComponent(t)}};
   $('ntfyOn').onclick=()=>{if(!ntfyTopic())LS.set('ntfy-topic','eh-games-'+Math.random().toString(36).slice(2,8)+Math.random().toString(36).slice(2,8));show()};
   $('ntfyCopy').onclick=async()=>{try{await navigator.clipboard.writeText(ntfyTopic());toast('Topic copied')}catch(e){toast('Copy failed. Select the topic and copy it.')}};
-  $('ntfyTest').onclick=async()=>{const ok=await ntfySend(ntfyTopic(),'Test alert','Turn alerts for Yahtzee and Phase 10 are working.',null);toast(ok?'Test sent. Check your phone.':'Could not reach ntfy. Check your connection.')};
+  $('ntfyTest').onclick=async()=>{const ok=await ntfySend(ntfyTopic(),'Test alert','Turn alerts for your games are working.',null);toast(ok?'Test sent. Check your phone.':'Could not reach ntfy. Check your connection.')};
   $('ntfyOffBtn').onclick=()=>{LS.set('ntfy-topic',null);show();toast('Phone alerts turned off on this device.')};
   show();
 }
