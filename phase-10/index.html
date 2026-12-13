@@ -144,6 +144,13 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 .opp .on span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .opp .ph{font:400 22px/1.1 Anton,sans-serif}
 .opp .meta{font-size:13px}
+.opp.me{box-shadow:inset 0 0 0 2px var(--blue)}
+.prog{display:grid;grid-template-columns:repeat(10,1fr);gap:2px;margin:4px 0 3px}
+.prog i{height:8px;border-radius:2px;background:#d9dde6;border:1px solid #b7bdcb}
+.prog i.d{background:var(--green);border-color:#0d6b34}
+.prog i.now{background:#fff;border:2px solid #111}
+.prog i.d.now{background:var(--green);border:2px solid #111}
+.opp.turn .prog i:not(.d):not(.now){background:#fff3b0;border-color:#d8c25a}
 .opp .sk{position:absolute;top:-8px;right:-6px;background:var(--blue);color:#fff;font:600 11px Oswald,sans-serif;text-transform:uppercase;padding:1px 6px;border-radius:3px;border:2px solid #111}
 .table{background:radial-gradient(ellipse at 50% 30%,var(--felt),var(--felt2));color:#fff;padding:14px 0 18px;border-bottom:6px solid #111;container-type:inline-size}
 .status{text-align:center;font:600 18px/1.25 Oswald,sans-serif;text-transform:uppercase;letter-spacing:.03em;margin:0 0 12px;min-height:1.3em;text-shadow:1px 1px 0 rgba(0,0,0,.4)}
@@ -449,10 +456,10 @@ function render(){
   stage=stage.map(g=>g.filter(c=>hand.includes(c)));
 
   // opponents
-  const others=st.status==='waiting'?[]:st.players.map((_,i)=>i).filter(i=>local?true:i!==ms);
+  const others=st.status==='waiting'?[]:st.players.map((_,i)=>i);
   $('opps').innerHTML=others.map(i=>{
     const k=String(i),cnt=st.hands&&st.hands[k]?st.hands[k].length:0,ph=st.phase?Math.min(10,st.phase[k]):1;
-    return`<div class="opp ${st.status==='playing'&&st.turn===i?'turn':''}">${st.skips&&st.skips[k]?'<span class="sk">Skip next</span>':''}<div class="on"><span>${esc(nameOf(st,i))}</span></div><div class="ph">Phase ${ph}</div><div class="meta">${cnt} card${cnt===1?'':'s'} · ${st.score?st.score[k]:0} pts${st.laid&&st.laid[k]?' · down':''}</div></div>`;
+    return`<div class="opp ${st.status==='playing'&&st.turn===i?'turn':''} ${!local&&i===ms?'me':''}">${st.skips&&st.skips[k]?'<span class="sk">Skip next</span>':''}<div class="on"><span>${esc(!local&&i===ms?'You':nameOf(st,i))}</span></div><div class="ph">${st.phase&&st.phase[k]>10?'All 10 done':'Phase '+ph}</div><div class="prog" aria-label="${Math.min(10,(st.phase?st.phase[k]:1)-1)} of 10 phases done">${[...Array(10)].map((_,j)=>{const p=st.phase?st.phase[k]:1;return`<i class="${j+1<p?'d':j+1===p?(st.laid&&st.laid[k]?'d now':'now'):''}"></i>`}).join('')}</div><div class="meta">${cnt} card${cnt===1?'':'s'} · ${st.score?st.score[k]:0} pts${st.laid&&st.laid[k]?' · down':''}</div></div>`;
   }).join('');
 
   // status line
