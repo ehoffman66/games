@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Yahtzee online</title>
+<meta name="claude:search" content="A two-player online Yahtzee dice game. Create a game, share the four-letter code, and take turns rolling five dice up to three times, holding the ones you want and filling in a classic 13-box score card. Red felt dice tray with white dice and a ruled score pad; also playable pass-and-play on one device.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Oswald:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Classic score-pad palette: pad white, printer's black, cup red, highlighter yellow */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121212);--ink:light-dark(#111111,#f2f2f2);--mute:light-dark(#555,#a8a8a8);--line:light-dark(#111111,#d9d9d9);--felt:light-dark(#d71920,#b3141a);--felt2:light-dark(#a80f15,#7d0b10);--gold:#ffd400;--card:light-dark(#fff,#1b1b1b);--soft:light-dark(#fff6c2,#2b2610);--red:light-dark(#d71920,#ff4a4f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:Anton,Impact,"Arial Narrow",sans-serif;font-weight:400;line-height:1.05;margin:0;text-transform:uppercase;letter-spacing:.02em}
+.logo{color:var(--felt);text-shadow:3px 3px 0 #111;-webkit-text-stroke:1px #111;font-style:italic}
+.on-red .logo,.top .logo{color:#fff;text-shadow:3px 3px 0 #111}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;min-height:44px}
+button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.wrap{max-width:620px;margin:0 auto;padding:0 16px}
+.btn{background:var(--gold);color:#111;font:600 17px Oswald,"Arial Narrow",sans-serif;text-transform:uppercase;letter-spacing:.04em;border-radius:6px;padding:10px 20px;border:3px solid #111;box-shadow:3px 3px 0 #111}
+.btn:active{transform:translate(2px,2px);box-shadow:1px 1px 0 #111}
+.btn.ghost{background:#fff;color:#111}
+.btn:disabled{opacity:.45;cursor:default}
+.hide{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.die{width:var(--s,56px);aspect-ratio:1;background:#fff;border-radius:22%;display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);padding:calc(var(--s,56px)*.13);flex:none;box-shadow:0 0 0 2px #111,0 4px 0 2px #111,0 8px 14px rgba(0,0,0,.35);position:relative;transition:transform .15s}
+.die i{width:72%;aspect-ratio:1;border-radius:50%;background:#111;place-self:center;visibility:hidden}
+.die i.on{visibility:visible}
+.die.blank i{visibility:hidden}
+.die.held{transform:translateY(-6px);box-shadow:0 0 0 2px #111,0 0 0 6px var(--gold),0 10px 16px rgba(0,0,0,.4)}
+.die.held::after{content:"HELD";position:absolute;bottom:-30px;left:50%;transform:translateX(-50%);font:600 13px Oswald,sans-serif;letter-spacing:.06em;color:#111;background:var(--gold);padding:0 6px;border-radius:3px}
+.die.roll{animation:tumble .5s ease-out}
+@keyframes tumble{0%{transform:rotate(-200deg) scale(.6);opacity:.3}60%{transform:rotate(15deg) scale(1.08)}100%{transform:none}}
+#lobby .hero{background:var(--felt);background-image:radial-gradient(rgba(0,0,0,.08) 1px,transparent 1.5px);background-size:6px 6px;color:#fff;padding:34px 0 32px;border-bottom:6px solid #111}
+.hero h1{font-size:clamp(56px,16vw,92px)}
+.hero p{margin:10px 0 0;font:500 18px/1.4 Oswald,sans-serif;max-width:30em}
+.hdice{display:flex;gap:12px;margin:26px 0;--s:clamp(44px,13vw,64px)}
+.hdice .die:nth-child(odd){transform:rotate(-8deg)}.hdice .die:nth-child(even){transform:rotate(6deg)}
+.acts{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.join{display:flex;gap:8px}
+.join input{width:7em;font:600 20px Oswald,sans-serif;letter-spacing:.18em;text-transform:uppercase;padding:8px 12px;border-radius:6px;border:3px solid #111;background:#fff;color:#111;box-shadow:3px 3px 0 #111}
+.join input::placeholder{color:#888;letter-spacing:.04em}
+.lists{padding:28px 0 48px;display:grid;gap:28px}
+.lists h2,.rec h2{font-size:28px;margin-bottom:10px}
+.glist{display:grid;gap:8px}
+.gitem{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 14px;border:3px solid var(--line);border-radius:6px;background:var(--card);text-align:start;width:100%}
+.gitem b{font:400 20px Anton,sans-serif;letter-spacing:.12em;color:var(--red)}
+.gitem span{font-size:14px}
+.gitem span:last-child{font:600 14px Oswald,sans-serif;text-transform:uppercase}
+.empty{color:var(--mute);font-size:15px;margin:0}
+.note{color:var(--mute);font-size:14px}
+.offline .online-only{display:none!important}body:not(.offline) .offline-only{display:none!important}
+</style>
+<section id="lobby">
+  <div class="hero"><div class="wrap">
+    <h1 class="logo">Yahtzee</h1>
+    <p class="online-only">Roll five dice, fill the score card, beat your friend. Start a game and send them the four-letter code.</p><p class="offline-only">Roll five dice, fill the score card, beat your friend. Pass the phone between turns.</p>
+    <div class="hdice" id="heroDice"></div>
+    <div class="acts offline-only"><button class="btn" id="localBtn2">Play pass-and-play</button></div>
+    <div class="acts online-only">
+      <button class="btn" id="newBtn">New online game</button>
+      <form class="join" id="joinForm"><input id="joinCode" maxlength="4" placeholder="CODE" autocomplete="off" aria-label="Game code"><button class="btn ghost" type="submit">Join</button></form>
+    </div>
+    <p class="note" id="connNote" style="color:#fff;margin:16px 0 0">Connecting…</p>
+  </div></div>
+  <style>
+  .rec{padding:28px 0;border-bottom:6px solid var(--line)}
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(92px,1fr));border:3px solid var(--line);border-radius:6px;overflow:hidden}
+  .stat{background:var(--card);border-right:1px solid var(--line);border-bottom:1px solid var(--line);padding:8px 12px;margin:0 -1px -1px 0}
+  .stat b{display:block;font:400 32px/1.1 Anton,sans-serif;color:var(--red)}
+  .stat span{font:600 13px Oswald,sans-serif;text-transform:uppercase;letter-spacing:.04em}
+  .rec h3{font:400 18px Anton,sans-serif;text-transform:uppercase;letter-spacing:.03em;margin:24px 0 8px;background:#111;color:#fff;padding:4px 10px;display:inline-block}
+  .h2h{display:grid;gap:8px}
+  .hrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:center;background:var(--card);border:3px solid var(--line);border-radius:6px;padding:8px 14px}
+  .hrow .nm{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .hrow .sc{font:400 24px Anton,sans-serif}
+  .split{grid-column:1/-1;display:flex;height:8px;overflow:hidden;background:light-dark(#ddd,#333)}
+  .split i{background:var(--felt)}.split u{background:var(--gold)}
+  .lb{border:3px solid var(--line)}.lb th{background:#111;color:#fff}.lb td{height:40px;border-bottom:1px solid var(--line)}.lb td.n,.lb th.n{text-align:center}.lb tr.meRow td{background:var(--soft);font-weight:700}
+  .recent{display:grid;font-size:15px}
+  .recent div{display:flex;justify-content:space-between;gap:10px;border-bottom:1px solid var(--line);padding:7px 0}
+  .recent em{font:600 15px Oswald,sans-serif;text-transform:uppercase;font-style:normal;color:var(--red)}
+  </style>
+  <div class="rec online-only"><div class="wrap">
+    <h2>Records</h2>
+    <div class="stats" id="stats"></div>
+    <h3>Head to head</h3><div class="h2h" id="h2h"><p class="empty">Finish a game to start your record.</p></div>
+    <h3>Leaderboard</h3>
+    <table class="lb"><thead><tr><th>Player</th><th class="n">Won</th><th class="n">Lost</th><th class="n">Best</th></tr></thead><tbody id="lb"><tr><td colspan="4" class="empty">No finished games yet.</td></tr></tbody></table>
+    <h3>Recent results</h3><div class="recent" id="recent"><p class="empty">Nothing yet.</p></div>
+    <p class="note">Every finished online game counts, rematches included. Pass-and-play games don't.</p>
+  </div></div>
+  <div class="wrap lists online-only">
+    <div class="online-only"><h2>Your games</h2><div class="glist" id="myList"><p class="empty">None yet.</p></div></div>
+    <div class="online-only"><h2>Open games to join</h2><div class="glist" id="openList"><p class="empty">No one is waiting right now.</p></div></div>
+    <div><h2>Same device</h2><p class="empty" style="margin-bottom:12px">Pass the phone back and forth. Nothing is saved.</p><button class="btn ghost" id="localBtn">Play pass-and-play</button></div>
+  </div>
+</section>
+
+<style>
+#game .top{background:#111;color:#fff}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 0}
+.bar h1{font-size:30px}
+.bar button{font:600 15px Oswald,sans-serif;text-transform:uppercase}
+.code{font:400 16px Anton,sans-serif;letter-spacing:.14em;background:var(--gold);color:#111;padding:4px 10px;border-radius:4px}
+.players{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;padding:4px 0 14px}
+.pl{background:#fff;color:#111;border-radius:6px;padding:6px 12px;border:3px solid #fff}
+.pl.turn{background:var(--gold);border-color:var(--gold)}
+.pl small{display:block;font:600 14px Oswald,sans-serif;text-transform:uppercase;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pl b{font:400 34px/1.1 Anton,sans-serif}
+.tray{background:var(--felt);background-image:radial-gradient(ellipse at 50% 35%,rgba(255,255,255,.12),transparent 65%),radial-gradient(rgba(0,0,0,.09) 1px,transparent 1.5px);background-size:auto,6px 6px;color:#fff;padding:20px 0 18px;border-bottom:6px solid #111}
+.dice{display:flex;align-items:flex-start;padding-top:8px;justify-content:center;gap:clamp(8px,3vw,16px);--s:clamp(50px,15vw,70px);min-height:calc(var(--s) + 30px)}
+.dice .die{cursor:pointer}
+.dice.locked .die{cursor:default}
+.status{text-align:center;font:600 19px Oswald,sans-serif;text-transform:uppercase;letter-spacing:.03em;margin:4px 0 14px;min-height:1.5em;text-shadow:1px 1px 0 rgba(0,0,0,.4)}
+.rollrow{display:flex;justify-content:center;gap:12px;align-items:center;margin-top:12px}
+.rollrow .btn{font-size:22px;padding:10px 38px}
+.pips{display:flex;gap:6px}.pips i{width:14px;height:14px;border-radius:50%;background:rgba(0,0,0,.3);border:2px solid #111}.pips i.on{background:var(--gold)}
+.series{margin:-4px 0 0;padding-bottom:12px;font:500 15px Oswald,sans-serif;text-transform:uppercase;letter-spacing:.03em;color:var(--gold);text-align:center}.series:empty{display:none}
+.last{text-align:center;font-size:14px;margin:12px 0 0;min-height:1.4em}
+</style>
+<section id="game" class="hide">
+  <div class="top"><div class="wrap">
+    <div class="bar"><button id="backBtn" aria-label="Back to lobby">← Games</button><h1 class="logo">Yahtzee</h1><span class="code" id="codeTag"></span></div>
+    <div class="players" id="players"></div>
+    <p class="series" id="series"></p>
+  </div></div>
+  <div class="tray"><div class="wrap">
+    <div class="status" id="status"></div>
+    <div class="dice" id="dice"></div>
+    <div class="rollrow"><button class="btn" id="rollBtn">Roll</button><div class="pips" id="pips" aria-label="Rolls left"></div></div>
+    <p class="last" id="last"></p>
+  </div></div>
+
+<style>
+.sheet{padding:18px 0 40px}
+.pad{border:4px solid var(--line);background:var(--card)}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{padding:0 8px;height:42px;border:1px solid var(--line);text-align:start}
+.pad thead th{background:var(--felt);color:#fff;font:600 14px Oswald,sans-serif;text-transform:uppercase;letter-spacing:.03em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:7em;height:38px}
+.pad thead th:first-child{background:#111}
+tr.sec td{background:#111;color:#fff;font:400 17px Anton,sans-serif;text-transform:uppercase;letter-spacing:.06em;height:34px}
+td.lbl{font:700 15px Oswald,sans-serif;text-transform:uppercase;letter-spacing:.02em;line-height:1.15}
+td.lbl .mini{display:inline-flex;vertical-align:-4px;margin-inline-end:6px;--s:20px}
+td.lbl .mini .die{box-shadow:0 0 0 1.5px #111;border-radius:4px;padding:2px}
+td.how{font-size:13px;line-height:1.2;color:var(--mute);width:28%}
+td.v,th.v{text-align:center;width:19%;font:600 18px Oswald,sans-serif}
+td.v.me{background:var(--soft)}
+tr.sub td{background:light-dark(#f1f1f1,#222)}
+tr.sub td.lbl{font-size:13px}
+tr.tot td{background:var(--gold);color:#111;font:400 22px Anton,sans-serif;height:48px}
+tr.tot td.lbl{font:400 18px Anton,sans-serif}
+.cell{width:100%;height:34px;min-height:34px;border-radius:4px;font:600 18px Oswald,sans-serif;color:var(--red);border:2px dashed currentColor;background:transparent}
+.cell.zero{color:var(--mute)}
+.cell:hover{background:var(--gold);color:#111;border-style:solid;border-color:#111}
+.hint{font:400 12px/1.2 Inter,sans-serif;color:var(--mute);display:none;text-transform:none;letter-spacing:0}
+@media(max-width:520px){td.how,th.how{display:none}.hint{display:block;font-size:13px}td.v,th.v{width:22%}}
+.banner{margin:0 0 16px;padding:16px;border-radius:6px;background:var(--gold);color:#111;border:4px solid #111;box-shadow:5px 5px 0 #111;text-align:center}
+.banner h2{font-size:30px;margin-bottom:12px}
+.banner .note{color:#111}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#111;color:#fff;padding:10px 16px;border-radius:6px;border:2px solid var(--gold);font-size:14px;z-index:9;max-width:90vw}
+</style>
+  <div class="wrap sheet">
+    <div class="banner hide" id="banner"><h2 id="bannerTitle"></h2><div class="acts" style="justify-content:center"><button class="btn ghost" id="rematchBtn" style="background:var(--felt);color:#fff">Play again</button><button class="btn ghost" id="lobbyBtn">Back to games</button></div><p class="note" id="bannerNote" style="margin:10px 0 0"></p></div>
+    <div class="pad"><table><thead><tr><th>Score card</th><th class="how">How to score</th><th class="v" id="h0"></th><th class="v" id="h1"></th></tr></thead><tbody id="rows"></tbody></table></div>
+  </div>
+</section>
+<div class="toast hide" id="toast"></div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const PIPS={1:[4],2:[0,8],3:[0,4,8],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]};
+const dieHTML=(v,cls='')=>`<div class="die ${v?'':'blank'} ${cls}">${[...Array(9)].map((_,i)=>`<i class="${v&&PIPS[v].includes(i)?'on':''}"></i>`).join('')}</div>`;
+$('heroDice').innerHTML=[5,5,5,5,5].map(v=>dieHTML(v)).join('');
+
+const UP=[['ones','Aces',1,'Count and add only aces'],['twos','Twos',2,'Count and add only twos'],['threes','Threes',3,'Count and add only threes'],['fours','Fours',4,'Count and add only fours'],['fives','Fives',5,'Count and add only fives'],['sixes','Sixes',6,'Count and add only sixes']];
+const LOW=[['k3','3 of a kind','Add total of all dice'],['k4','4 of a kind','Add total of all dice'],['fh','Full house','Score 25'],['ss','Sm. straight','Sequence of 4 · score 30'],['ls','Lg. straight','Sequence of 5 · score 40'],['yz','Yahtzee','5 of a kind · score 50'],['ch','Chance','Score total of all 5 dice']];
+const ALL=[...UP.map(u=>u[0]),...LOW.map(l=>l[0])];
+const counts=d=>{const c=[0,0,0,0,0,0,0];d.forEach(v=>c[v]++);return c};
+const total=d=>d.reduce((a,b)=>a+b,0);
+const run=(d,n)=>{const s=new Set(d);for(let i=1;i<=7-n;i++){let ok=1;for(let j=0;j<n;j++)if(!s.has(i+j))ok=0;if(ok)return true}return false};
+function raw(k,d,joker){
+  const c=counts(d),m=Math.max(...c),u=UP.find(x=>x[0]===k);
+  if(u)return c[u[2]]*u[2];
+  switch(k){
+    case 'k3':return m>=3?total(d):0;
+    case 'k4':return m>=4?total(d):0;
+    case 'fh':return joker||(c.includes(3)&&c.includes(2))?25:0;
+    case 'ss':return joker||run(d,4)?30:0;
+    case 'ls':return joker||run(d,5)?40:0;
+    case 'yz':return m===5?50:0;
+    case 'ch':return total(d);
+  }
+}
+// Forced joker rule for extra Yahtzees
+function options(sc,d){
+  const open=ALL.filter(k=>sc[k]===undefined);
+  const isYz=Math.max(...counts(d))===5;
+  if(!isYz||sc.yz===undefined)return{open,joker:false};
+  const upK=UP[d[0]-1][0];
+  if(sc[upK]===undefined)return{open:[upK],joker:true};
+  const lowOpen=open.filter(k=>LOW.some(l=>l[0]===k));
+  return{open:lowOpen.length?lowOpen:open,joker:true};
+}
+function totals(sc,yb){
+  const up=UP.reduce((a,u)=>a+(sc[u[0]]||0),0);
+  const bonus=up>=63?35:0;
+  const low=LOW.reduce((a,l)=>a+(sc[l[0]]||0),0);
+  return{up,bonus,low,yb:yb*100,all:up+bonus+low+yb*100};
+}
+const filled=sc=>ALL.every(k=>sc[k]!==undefined);
+
+let db=null,user=null,me=null,local=false,cur=null,unsub=null,shownDice='',names={};
+const fresh=()=>({dice:[0,0,0,0,0],held:[false,false,false,false,false],rolls:0});
+
+function toast(msg){const t=$('toast');t.textContent=msg;t.classList.remove('hide');clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.add('hide'),3500)}
+
+async function resolveNames(ids){
+  ids=ids.filter(id=>id&&!(id in names));
+  if(!ids.length||!user)return;
+  try{const ps=await user.profiles(ids);ids.forEach(id=>names[id]=(ps&&ps[id]&&ps[id].name)||'')}catch(e){}
+  if(cur)render();renderLists();renderRecords();
+}
+function nameOf(st,i){
+  if(local)return'Player '+(i+1);
+  const id=st.players[i];
+  if(!id)return'Waiting…';
+  const n=names[id]||'Player '+(i+1);
+  return id===me?n+' (you)':n;
+}
+const myIdx=st=>local?st.turn:st.players.indexOf(me);
+const isMyTurn=st=>st.status==='playing'&&(local||st.players[st.turn]===me);
+
+/* ---------- Game view ---------- */
+function render(){
+  const st=cur;if(!st)return;
+  const mine=myIdx(st),myTurn=isMyTurn(st);
+  $('codeTag').textContent=local?'Local':st.code;
+  const T=[0,1].map(i=>totals(st.scores[i],st.yb[i]));
+  $('players').innerHTML=[0,1].map(i=>`<div class="pl ${st.status==='playing'&&st.turn===i?'turn':''}"><small>${esc(nameOf(st,i))}</small><b>${T[i].all}</b></div>`).join('');
+  $('h0').textContent=nameOf(st,0).replace(' (you)','');$('h1').textContent=nameOf(st,1).replace(' (you)','');
+
+  // dice
+  const key=st.dice.join('')+'|'+st.rolls+'|'+st.turn;
+  const prev=shownDice.split('|')[0]||'';
+  const anim=key!==shownDice&&st.rolls>0?st.dice.map((v,i)=>!st.held[i]&&(prev[i]!==String(v)||shownDice.split('|')[1]!==String(st.rolls))):[];
+  shownDice=key;
+  const dEl=$('dice');
+  dEl.innerHTML=st.dice.map((v,i)=>dieHTML(v,(st.held[i]?'held ':'')+(anim[i]?'roll':''))).join('');
+  dEl.classList.toggle('locked',!myTurn||st.rolls===0||st.rolls>=3);
+  [...dEl.children].forEach((el,i)=>{el.setAttribute('role','button');el.setAttribute('aria-label',`Die ${i+1}: ${st.dice[i]||'not rolled'}${st.held[i]?', held':''}`);el.tabIndex=myTurn&&st.rolls>0&&st.rolls<3?0:-1});
+
+  const left=3-st.rolls;
+  $('pips').innerHTML=[0,1,2].map(i=>`<i class="${i<left?'on':''}"></i>`).join('');
+  const rb=$('rollBtn');rb.disabled=!myTurn||left===0;
+  rb.textContent=st.rolls===0?'Roll':left?'Roll again':'Pick a box';
+  rb.parentElement.classList.toggle('hide',st.status!=='playing');
+
+  let s='';
+  if(st.status==='waiting')s=`Waiting for a friend to join — share code ${st.code}`;
+  else if(st.status==='done')s='Game over';
+  else if(myTurn)s=local?`${nameOf(st,st.turn)}'s turn`:(st.rolls===0?'Your turn — roll the dice':left?`Tap dice to hold · ${left} roll${left>1?'s':''} left`:'Choose a box to score');
+  else if(mine<0)s=`Watching · ${nameOf(st,st.turn)} is playing`;
+  else s=`${nameOf(st,st.turn)} is rolling…`;
+  $('status').textContent=s;
+  $('last').textContent=st.last?`${nameOf(st,st.last.p).replace(' (you)','')} scored ${st.last.v} in ${st.last.l}${st.last.b?' + 100 Yahtzee bonus':''}`:'';
+
+  // sheet
+  const canPick=myTurn&&st.rolls>0;
+  const opt=canPick?options(st.scores[st.turn],st.dice):{open:[],joker:false};
+  const cell=(i,k)=>{
+    const v=st.scores[i][k];
+    if(v!==undefined)return v;
+    if(i===st.turn&&canPick&&opt.open.includes(k)){const p=raw(k,st.dice,opt.joker);return`<button class="cell ${p?'':'zero'}" data-k="${k}" aria-label="Score ${p}">${p}</button>`}
+    return'';
+  };
+  const meCls=i=>(!local&&i===mine)||(local&&i===st.turn)?'v me':'v';
+  const row=(label,k,how,face)=>`<tr><td class="lbl">${face?`<span class="mini">${dieHTML(face)}</span>`:''}${label}<span class="hint">${how}</span></td><td class="how">${how}</td><td class="${meCls(0)}">${cell(0,k)}</td><td class="${meCls(1)}">${cell(1,k)}</td></tr>`;
+  const sub=(label,how,f,cls='sub')=>`<tr class="${cls}"><td class="lbl">${label}<span class="hint">${how}</span></td><td class="how">${how}</td><td class="v">${f(0)}</td><td class="v">${f(1)}</td></tr>`;
+  const sec=t=>`<tr class="sec"><td colspan="4">${t}</td></tr>`;
+  const ybx=i=>T[i].yb?'✓'.repeat(T[i].yb/100)+' '+T[i].yb:'';
+  $('rows').innerHTML=sec('Upper section')+UP.map(u=>row(u[1],u[0],u[3],u[2])).join('')+
+    sub('Total score','',i=>T[i].up)+
+    sub('Bonus','If total score is 63 or over · score 35',i=>T[i].bonus||(T[i].up?`<span style="font-size:13px;color:var(--mute)">${63-T[i].up} to go</span>`:''))+
+    sub('Total','Of upper section',i=>T[i].up+T[i].bonus)+
+    sec('Lower section')+LOW.map(l=>row(l[1],l[0],l[2])).join('')+
+    sub('Yahtzee bonus','✓ for each bonus · score 100 per ✓',ybx)+
+    sub('Total','Of lower section',i=>T[i].low+T[i].yb)+
+    sub('Total','Of upper section',i=>T[i].up+T[i].bonus)+
+    sub('Grand total','',i=>T[i].all,'tot');
+
+  const b=$('banner');b.classList.toggle('hide',st.status!=='done');
+  if(st.status==='done'){
+    const w=T[0].all===T[1].all?-1:T[0].all>T[1].all?0:1;
+    $('bannerTitle').textContent=w<0?`Tie game, ${T[0].all} each`:(!local&&w===mine?`You win, ${T[w].all} to ${T[1-w].all}`:`${nameOf(st,w).replace(' (you)','')} wins, ${T[w].all} to ${T[1-w].all}`);
+    $('rematchBtn').classList.toggle('hide',mine<0);
+    $('bannerNote').textContent=mine<0?'':`Play again starts round ${(st.round||1)+1} here. ${nameOf(st,1-(st.starter||0)).replace(' (you)','')} goes first.`;
+  }
+  // series between these two players
+  let ser='';
+  if(!local&&st.players[0]&&st.players[1]){
+    const w=[0,0],ties=[0];
+    results.filter(r=>r.players.includes(st.players[0])&&r.players.includes(st.players[1])).forEach(r=>{
+      if(r.winner==null)ties[0]++;else w[st.players.indexOf(r.winner)]++;
+    });
+    if(w[0]+w[1]+ties[0])ser=`All-time: ${nameOf(st,0).replace(' (you)','')} ${w[0]} · ${nameOf(st,1).replace(' (you)','')} ${w[1]}${ties[0]?` · ${ties[0]} tied`:''}`;
+  }
+  $('series').textContent=ser;
+}
+
+/* ---------- Records ---------- */
+let results=[];
+function recordIfDone(st){
+  if(local||!st||st.status!=='done'||st.recorded||myIdx(st)<0||recordIfDone.busy===st.code+(st.round||1))return;
+  recordIfDone.busy=st.code+(st.round||1);
+  const T=[0,1].map(i=>totals(st.scores[i],st.yb[i]).all);
+  const yz=[0,1].map(i=>(st.scores[i].yz===50?1:0)+st.yb[i]);
+  const winner=T[0]===T[1]?null:st.players[T[0]>T[1]?0:1];
+  const r={code:st.code,round:st.round||1,players:st.players.slice(),scores:T,yz,winner,at:st.updated||Date.now()};
+  db.doc('results/'+st.code+'-'+(st.round||1)).set(r).then(()=>{
+    if(cur&&cur.code===st.code&&(cur.round||1)===(st.round||1)&&!cur.recorded){const s=copy();s.recorded=true;save(s)}
+  }).catch(()=>{recordIfDone.busy=null});
+}
+function renderRecords(){
+  if(!me)return;
+  const mineR=results.filter(r=>r.players.includes(me));
+  let W=0,L=0,Tt=0,best=0,sum=0,yz=0;const opp={};
+  mineR.forEach(r=>{
+    const i=r.players.indexOf(me),o=r.players[1-i];
+    const res=r.winner==null?'t':r.winner===me?'w':'l';
+    if(res==='w')W++;else if(res==='l')L++;else Tt++;
+    best=Math.max(best,r.scores[i]);sum+=r.scores[i];yz+=(r.yz&&r.yz[i])||0;
+    const h=opp[o]||(opp[o]={w:0,l:0,t:0});h[res]++;
+  });
+  const n=mineR.length;
+  $('stats').innerHTML=[[W,'Wins'],[L,'Losses'],[Tt,'Ties'],[n?Math.round(W/n*100)+'%':'–','Win rate'],[best||'–','Best score'],[n?Math.round(sum/n):'–','Average'],[yz,'Yahtzees']].map(s=>`<div class="stat"><b>${s[0]}</b><span>${s[1]}</span></div>`).join('');
+  const ids=Object.keys(opp);
+  $('h2h').innerHTML=ids.length?ids.sort((a,b)=>(opp[b].w+opp[b].l+opp[b].t)-(opp[a].w+opp[a].l+opp[a].t)).map(o=>{
+    const h=opp[o],g=h.w+h.l+h.t;
+    return`<div class="hrow"><span class="nm">vs ${esc(names[o]||'Opponent')}</span><span class="sc">${h.w}–${h.l}${h.t?'–'+h.t:''}</span><div class="split"><i style="width:${h.w/g*100}%"></i><u style="width:${h.t/g*100}%"></u></div></div>`;
+  }).join(''):'<p class="empty">Finish a game to start your record.</p>';
+  const P={};
+  results.forEach(r=>r.players.forEach((p,i)=>{
+    const s=P[p]||(P[p]={w:0,l:0,best:0});
+    if(r.winner===p)s.w++;else if(r.winner!=null)s.l++;
+    s.best=Math.max(s.best,r.scores[i]);
+  }));
+  const lb=Object.entries(P).sort((a,b)=>b[1].w-a[1].w||a[1].l-b[1].l||b[1].best-a[1].best).slice(0,15);
+  $('lb').innerHTML=lb.length?lb.map(([p,s])=>`<tr class="${p===me?'meRow':''}"><td>${esc((names[p]||'Player')+(p===me?' (you)':''))}</td><td class="n">${s.w}</td><td class="n">${s.l}</td><td class="n">${s.best}</td></tr>`).join(''):'<tr><td colspan="4" class="empty">No finished games yet.</td></tr>';
+  const rec=mineR.slice().sort((a,b)=>b.at-a.at).slice(0,8);
+  $('recent').innerHTML=rec.length?rec.map(r=>{
+    const i=r.players.indexOf(me),o=r.players[1-i];
+    const res=r.winner==null?'Tied':r.winner===me?'Won':'Lost';
+    const d=new Date(r.at).toLocaleDateString(undefined,{month:'short',day:'numeric'});
+    return`<div><span><em>${res}</em> ${r.scores[i]}–${r.scores[1-i]} vs ${esc(names[o]||'Opponent')}</span><span class="note">${d}</span></div>`;
+  }).join(''):'<p class="empty">Nothing yet.</p>';
+}
+
+let saving=Promise.resolve();
+function save(st){
+  st.updated=Date.now();
+  cur=st;render();
+  if(local)return;
+  setTimeout(()=>recordIfDone(cur),0);
+  const snapshot=JSON.parse(JSON.stringify(st));
+  saving=saving.then(()=>db.doc('games/'+st.code).set(snapshot)).catch(e=>toast('Could not save that move. Check your access to this page.'));
+}
+const copy=()=>JSON.parse(JSON.stringify(cur));
+
+$('rollBtn').onclick=()=>{
+  if(!cur||!isMyTurn(cur)||cur.rolls>=3)return;
+  const st=copy();
+  st.dice=st.dice.map((v,i)=>st.held[i]&&st.rolls>0?v:1+Math.floor(Math.random()*6));
+  if(st.rolls===0)st.held=[false,false,false,false,false];
+  st.rolls++;
+  save(st);
+};
+function toggleHold(i){
+  if(!cur||!isMyTurn(cur)||cur.rolls===0||cur.rolls>=3)return;
+  const st=copy();st.held[i]=!st.held[i];save(st);
+}
+$('dice').addEventListener('click',e=>{const d=e.target.closest('.die');if(d)toggleHold([...d.parentNode.children].indexOf(d))});
+$('dice').addEventListener('keydown',e=>{if(e.key!=='Enter'&&e.key!==' ')return;const d=e.target.closest('.die');if(d){e.preventDefault();toggleHold([...d.parentNode.children].indexOf(d))}});
+$('rows').addEventListener('click',e=>{
+  const b=e.target.closest('.cell');if(!b||!cur||!isMyTurn(cur)||cur.rolls===0)return;
+  const st=copy(),p=st.turn,sc=st.scores[p],k=b.dataset.k;
+  const opt=options(sc,st.dice);if(!opt.open.includes(k))return;
+  const isYz=Math.max(...counts(st.dice))===5,bonus=isYz&&sc.yz===50;
+  const v=raw(k,st.dice,opt.joker);
+  sc[k]=v;if(bonus)st.yb[p]++;
+  st.last={p,v,l:[...UP,...LOW].find(x=>x[0]===k)[1],b:bonus};
+  Object.assign(st,fresh());
+  if(filled(st.scores[0])&&filled(st.scores[1]))st.status='done';
+  else st.turn=1-p;
+  save(st);
+});
+$('rematchBtn').onclick=()=>{
+  const st=copy();
+  if(st.status!=='done')return;
+  st.starter=1-(st.starter||0);
+  Object.assign(st,fresh(),{scores:[{},{}],yb:[0,0],turn:st.starter,status:'playing',last:null,round:(st.round||1)+1,recorded:false});
+  save(st);
+};
+
+/* ---------- Navigation ---------- */
+function showLobby(){
+  if(unsub){try{unsub()}catch(e){}unsub=null}
+  cur=null;local=false;shownDice='';
+  $('game').classList.add('hide');$('lobby').classList.remove('hide');
+  if(location.hash)history.replaceState(null,'',location.pathname+location.search);
+  window.scrollTo(0,0);
+}
+function showGame(){$('lobby').classList.add('hide');$('game').classList.remove('hide');window.scrollTo(0,0)}
+$('backBtn').onclick=showLobby;$('lobbyBtn').onclick=showLobby;
+
+$('localBtn2').onclick=()=>$('localBtn').click();
+$('localBtn').onclick=()=>{
+  if(unsub){try{unsub()}catch(e){}unsub=null}
+  local=true;shownDice='';
+  cur=Object.assign({code:'',players:['p1','p2'],status:'playing',turn:0,starter:0,scores:[{},{}],yb:[0,0],last:null},fresh());
+  showGame();render();
+};
+
+function openGame(code){
+  if(!db){toast('Online play is still connecting…');return}
+  if(unsub){try{unsub()}catch(e){}unsub=null}
+  local=false;shownDice='';cur=null;
+  showGame();
+  $('status').textContent='Loading game '+code+'…';$('rows').innerHTML='';$('dice').innerHTML='';
+  if(location.hash!=='#g-'+code)history.replaceState(null,'','#g-'+code);
+  const timer=setTimeout(()=>$('status').textContent='Still loading — check your connection.',10000);
+  unsub=db.doc('games/'+code).onSnapshot(snap=>{
+    clearTimeout(timer);
+    if(!snap.exists){if(!snap.metadata||!snap.metadata.fromCache){toast('No game with code '+code);showLobby()}return}
+    cur=JSON.parse(JSON.stringify(snap.data()));
+    resolveNames(cur.players);
+    render();
+    recordIfDone(cur);
+  },err=>{clearTimeout(timer);toast('Could not open that game.');showLobby()});
+}
+
+async function newGame(){
+  if(!db||!me){toast('Online play is still connecting…');return}
+  const A='ABCDEFGHJKMNPQRSTUVWXYZ';
+  let code='';
+  for(let t=0;t<6;t++){
+    code=[...Array(4)].map(()=>A[Math.floor(Math.random()*A.length)]).join('');
+    try{const s=await db.doc('games/'+code).get();if(!s.exists)break}catch(e){break}
+  }
+  const st=Object.assign({code,p1:me,p2:null,players:[me,null],status:'waiting',turn:0,starter:0,round:1,recorded:false,scores:[{},{}],yb:[0,0],last:null,created:Date.now(),updated:Date.now()},fresh());
+  try{await db.doc('games/'+code).set(st)}catch(e){toast('Could not create a game. You may only have view access.');return}
+  openGame(code);
+}
+async function joinGame(code){
+  code=code.toUpperCase().replace(/[^A-Z]/g,'');
+  if(code.length!==4){toast('Codes are 4 letters');return}
+  if(!db||!me){toast('Online play is still connecting…');return}
+  try{
+    const s=await db.doc('games/'+code).get();
+    if(!s.exists){toast('No game with code '+code);return}
+    const st=JSON.parse(JSON.stringify(s.data()));
+    if(st.status==='waiting'&&st.p1!==me){
+      st.p2=me;st.players=[st.p1,me];st.status='playing';st.updated=Date.now();
+      await db.doc('games/'+code).set(st);
+    }
+    openGame(code);
+  }catch(e){toast('Could not join that game.')}
+}
+$('newBtn').onclick=newGame;
+$('joinForm').addEventListener('submit',e=>{e.preventDefault();joinGame($('joinCode').value)});
+
+/* ---------- Lobby lists ---------- */
+let mine1=[],mine2=[],open=[];
+function renderLists(){
+  if(!me)return;
+  const map={};[...mine1,...mine2].forEach(g=>map[g.code]=g);
+  const my=Object.values(map).sort((a,b)=>(b.updated||0)-(a.updated||0)).slice(0,12);
+  $('myList').innerHTML=my.length?my.map(g=>{
+    const opp=g.players.find(p=>p&&p!==me);
+    const who=opp?(names[opp]||'Opponent'):'Waiting for someone to join';
+    const tag=g.status==='done'?'Finished':g.status==='waiting'?'Open':g.players[g.turn]===me?'Your turn':'Their turn';
+    return`<button class="gitem" data-code="${esc(g.code)}"><span><b>${esc(g.code)}</b> · ${esc(opp?'vs '+who:who)}</span><span>${tag}</span></button>`;
+  }).join(''):'<p class="empty">None yet. Start one above.</p>';
+  const op=open.filter(g=>g.p1!==me&&Date.now()-(g.updated||0)<864e5).sort((a,b)=>(b.updated||0)-(a.updated||0));
+  $('openList').innerHTML=op.length?op.map(g=>`<button class="gitem" data-join="${esc(g.code)}"><span><b>${esc(g.code)}</b> · ${esc(names[g.p1]||'Someone')} is waiting</span><span>Join</span></button>`).join(''):'<p class="empty">No one is waiting right now.</p>';
+}
+document.querySelector('.lists').addEventListener('click',e=>{
+  const b=e.target.closest('.gitem');if(!b)return;
+  if(b.dataset.code)openGame(b.dataset.code);else if(b.dataset.join)joinGame(b.dataset.join);
+});
+const docs=snap=>snap.docs.map(d=>d.data());
+
+/* ---------- Boot ---------- */
+(async()=>{
+  const note=$('connNote');
+  if(!window.claude||!window.claude.use){
+    document.body.classList.add('offline');
+    note.textContent='Online play against a friend and the all-time records work in the Claude version of this game. Here, play pass-and-play on one device.';
+    return;
+  }
+  const t=setTimeout(()=>{if(!db)note.textContent='Online play isn’t available right now — pass-and-play still works.'},10000);
+  try{[db,user]=await Promise.all([window.claude.use('db'),window.claude.use('user')])}catch(e){}
+  clearTimeout(t);
+  if(!db){note.textContent='Sign in to play online. Pass-and-play works below.';return}
+  try{me=user?await user.id():null}catch(e){}
+  if(!me){note.textContent='Could not identify you — online play needs a signed-in viewer.';db=null;return}
+  note.textContent='Your friend opens this same page and enters your code.';
+  const col=db.collection('games');
+  try{
+    col.where('p1','==',me).onSnapshot(s=>{mine1=docs(s);resolveNames(mine1.flatMap(g=>g.players));renderLists()},()=>{});
+    col.where('p2','==',me).onSnapshot(s=>{mine2=docs(s);resolveNames(mine2.flatMap(g=>g.players));renderLists()},()=>{});
+    col.where('status','==','waiting').limit(30).onSnapshot(s=>{open=docs(s);resolveNames(open.map(g=>g.p1));renderLists()},()=>{});
+  }catch(e){}
+  renderRecords();
+  const onRes=s=>{results=docs(s).filter(r=>r&&Array.isArray(r.players)&&Array.isArray(r.scores));resolveNames(results.flatMap(r=>r.players));renderRecords();if(cur)render()};
+  try{db.collection('results').orderBy('at','desc').limit(1000).onSnapshot(onRes,()=>{try{db.collection('results').onSnapshot(onRes,()=>{})}catch(e){}})}
+  catch(e){try{db.collection('results').onSnapshot(onRes,()=>{})}catch(e2){}}
+  const h=location.hash.match(/^#g-([A-Z]{4})$/);
+  if(h)joinGame(h[1]);
+})();
+}
+</script>
+</body>
+</html>
