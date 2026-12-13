@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="apple-mobile-web-app-title" content="Yahtzee">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Anton&family=Oswald:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Caveat:wght@600;700&family=Oswald:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
 /* Classic score-pad palette: pad white, printer's black, cup red, highlighter yellow */
 :root{color-scheme:light dark;--bg:light-dark(#ffffff,#121212);--ink:light-dark(#111111,#f2f2f2);--mute:light-dark(#555,#a8a8a8);--line:light-dark(#111111,#d9d9d9);--felt:light-dark(#d71920,#b3141a);--felt2:light-dark(#a80f15,#7d0b10);--gold:#ffd400;--card:light-dark(#fff,#1b1b1b);--soft:light-dark(#fff6c2,#2b2610);--red:light-dark(#d71920,#ff4a4f)}
@@ -179,7 +179,7 @@ tr.tot td.lbl{font:400 18px Anton,sans-serif}
 </style>
   <div class="wrap sheet">
     <div class="banner hide" id="banner"><h2 id="bannerTitle"></h2><div class="acts" style="justify-content:center"><button class="btn ghost" id="rematchBtn" style="background:var(--felt);color:#fff">Play again</button><button class="btn ghost" id="lobbyBtn">Back to games</button></div><p class="note" id="bannerNote" style="margin:10px 0 0"></p></div>
-    <div class="pad"><table><thead><tr><th>Score card</th><th class="how">How to score</th><th class="v" id="h0"></th><th class="v" id="h1"></th></tr></thead><tbody id="rows"></tbody></table></div>
+    <div class="pad"><div class="padhead"><b>Yahtzee</b><span>Score card</span></div><table><thead><tr><th>Name</th><th class="how">How to score</th><th class="v"><span class="nm" id="h0"></span></th><th class="v"><span class="nm" id="h1"></span></th></tr></thead><tbody id="rows"></tbody></table></div>
   </div>
 </section>
 <style>
@@ -207,6 +207,44 @@ tr.tot td.lbl{font:400 18px Anton,sans-serif}
   #game tr.tot td.lbl{font-size:16px}
   #game .banner{padding:10px;margin-bottom:10px;box-shadow:3px 3px 0 #111}
   #game .banner h2{font-size:22px;margin-bottom:8px}
+}
+</style>
+<style>
+/* Paper score card: the card stays paper-coloured in dark mode too, like the real pad */
+.pad{--paper:#fbf8ef;--pen:#1d3a8f;--print:#111;color-scheme:light;position:relative;background:var(--paper) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .45  0 0 0 0 .38  0 0 0 0 .25  0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");color:var(--print);border:2px solid #111;border-top:0;box-shadow:0 1px 0 rgba(0,0,0,.25),0 16px 30px -12px rgba(0,0,0,.55);margin-top:10px}
+.pad::before{content:"";position:absolute;left:-2px;right:-2px;top:-9px;height:10px;background:radial-gradient(circle at 7px 10px,transparent 3.6px,var(--paper) 4.2px) 0 0/14px 10px repeat-x}
+.padhead{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:8px 12px 6px;border-bottom:3px solid #111}
+.padhead b{font:italic 400 clamp(28px,7vw,40px)/1 Anton,Impact,sans-serif;color:#d71920;-webkit-text-stroke:1px #111;text-shadow:2px 2px 0 #111;text-transform:uppercase}
+.padhead span{font:600 13px Oswald,sans-serif;text-transform:uppercase;letter-spacing:.14em;color:#d71920}
+.pad th,.pad td{border:1px solid #111}
+.pad thead th,.pad thead th:first-child{background:transparent;color:#111;font:600 12px Oswald,sans-serif;letter-spacing:.06em;height:auto;padding:4px 6px;vertical-align:bottom;border-bottom:2px solid #111}
+.pad thead th.v{text-align:center}
+.pad .nm{display:block;font:700 24px/1.05 Caveat,"Bradley Hand","Segoe Print",cursive;color:var(--pen);text-transform:none;letter-spacing:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pad tr.sec td{background:#111;color:#fff;letter-spacing:.1em}
+.pad td.lbl{color:#111}
+.pad td.how{color:#333;font:500 12px/1.2 Oswald,sans-serif;text-transform:uppercase;letter-spacing:.02em}
+.pad .hint{color:#555;font-family:Oswald,sans-serif;text-transform:uppercase;font-size:11px;letter-spacing:.02em}
+.pad td.v{font:700 27px/1 Caveat,"Bradley Hand","Segoe Print",cursive;color:var(--pen)}
+.pad td.v.me{background:rgba(255,212,0,.26)}
+.pad tr.sub td{background:transparent}
+.pad tr.sub td.lbl{font-size:13px}
+.arr{color:#d71920}
+.pad tr.tot td{background:transparent;color:var(--pen);border-top:4px double #111;font:700 34px/1 Caveat,cursive}
+.pad tr.tot td.lbl{color:#d71920;font:italic 400 20px Anton,sans-serif;-webkit-text-stroke:.5px #111}
+.pad tr.tot td.lbl{white-space:nowrap}
+.pad td.lbl .mini .die{box-shadow:0 0 0 1.5px #111}
+.pad .cell{font:700 25px/1 Caveat,cursive;color:#9a917e;border:1.5px dashed rgba(215,25,32,.55);background:rgba(255,255,255,.55);opacity:1}
+.pad .cell.zero{color:#b8b09e}
+.pad .cell:hover,.pad .cell:focus-visible{background:#ffd400;color:var(--pen);border:1.5px solid #111}
+@media (min-width:600px) and (min-height:480px){
+  #game .pad td.v{font-size:22px}
+  #game .pad .cell{font-size:21px}
+  #game .pad tr.tot td{font-size:27px}
+  #game .pad .nm{font-size:20px}
+  #game .padhead{padding:5px 10px 4px}
+  #game .padhead b{font-size:24px}
+  #game .pad tr.tot td.lbl{font-size:15px}
+  #game .sheet{padding-top:20px}
 }
 </style>
 <div class="toast hide" id="toast"></div>
@@ -325,7 +363,7 @@ function render(){
   };
   const meCls=i=>(!local&&i===mine)||(local&&i===st.turn)?'v me':'v';
   const row=(label,k,how,face)=>`<tr><td class="lbl">${face?`<span class="mini">${dieHTML(face)}</span>`:''}${label}<span class="hint">${how}</span></td><td class="how">${how}</td><td class="${meCls(0)}">${cell(0,k)}</td><td class="${meCls(1)}">${cell(1,k)}</td></tr>`;
-  const sub=(label,how,f,cls='sub')=>`<tr class="${cls}"><td class="lbl">${label}<span class="hint">${how}</span></td><td class="how">${how}</td><td class="v">${f(0)}</td><td class="v">${f(1)}</td></tr>`;
+  const sub=(label,how,f,cls='sub')=>`<tr class="${cls}"><td class="lbl">${label}${cls==='sub'?'<span class="arr"> \u2192</span>':''}<span class="hint">${how}</span></td><td class="how">${how}</td><td class="v">${f(0)}</td><td class="v">${f(1)}</td></tr>`;
   const sec=t=>`<tr class="sec"><td colspan="4">${t}</td></tr>`;
   const ybx=i=>T[i].yb?'✓'.repeat(T[i].yb/100)+' '+T[i].yb:'';
   $('rows').innerHTML=sec('Upper section')+UP.map(u=>row(u[1],u[0],u[3],u[2])).join('')+
