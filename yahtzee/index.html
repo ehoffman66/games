@@ -150,7 +150,7 @@ th,td{padding:0 8px;height:42px;border:1px solid var(--line);text-align:start}
 .pad thead th:first-child{background:#111}
 tr.sec td{background:#111;color:#fff;font:400 17px Anton,sans-serif;text-transform:uppercase;letter-spacing:.06em;height:34px}
 td.lbl{font:700 15px Oswald,sans-serif;text-transform:uppercase;letter-spacing:.02em;line-height:1.15}
-td.lbl .mini{display:inline-flex;vertical-align:-4px;margin-inline-end:6px;--s:20px}
+td.lbl .mini{display:inline-block;vertical-align:middle;margin-inline-end:6px;--s:20px}
 td.lbl .mini .die{box-shadow:0 0 0 1.5px #111;border-radius:4px;padding:2px}
 td.how{font-size:13px;line-height:1.2;color:var(--mute);width:28%}
 td.v,th.v{text-align:center;width:19%;font:600 18px Oswald,sans-serif}
@@ -174,6 +174,33 @@ tr.tot td.lbl{font:400 18px Anton,sans-serif}
     <div class="pad"><table><thead><tr><th>Score card</th><th class="how">How to score</th><th class="v" id="h0"></th><th class="v" id="h1"></th></tr></thead><tbody id="rows"></tbody></table></div>
   </div>
 </section>
+<style>
+/* Wide screens (an unfolded iPhone Duo, a tablet, a computer): dice on one half, score card on the other */
+@media (min-width:600px) and (min-height:480px){
+  #game{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);height:100vh;height:100dvh;overflow:hidden}
+  #game .top{grid-column:1;grid-row:1}
+  #game .tray{grid-column:1;grid-row:2;display:flex;flex-direction:column;justify-content:center;container-type:inline-size;border-bottom:0;border-right:6px solid #111}
+  #game .tray>.wrap{width:100%}
+  #game .dice{--s:min(76px,calc((100cqw - 32px - 40px)/5));gap:10px}
+  #game .sheet{grid-column:2;grid-row:1/3;overflow-y:auto;padding:12px 12px 20px;max-width:none;margin:0;-webkit-overflow-scrolling:touch}
+  #game .wrap{max-width:none}
+  #game .pad{border-width:3px}
+  #game th,#game td{height:clamp(28px,3.7dvh,42px);padding:0 6px}
+  #game .rollrow .btn{padding:10px 24px;white-space:nowrap}
+  #game .pad thead th{height:30px;font-size:13px}
+  #game tr.sec td{height:24px;font-size:14px}
+  #game td.lbl{font-size:13px}
+  #game td.lbl .mini{--s:16px;margin-inline-end:5px}
+  #game td.how,#game th.how,#game .hint{display:none}
+  #game td.v{font-size:16px;width:27%}
+  #game .cell{height:26px;min-height:26px;font-size:16px}
+  #game tr.sub td.lbl{font-size:12px}
+  #game tr.tot td{height:36px;font-size:19px}
+  #game tr.tot td.lbl{font-size:16px}
+  #game .banner{padding:10px;margin-bottom:10px;box-shadow:3px 3px 0 #111}
+  #game .banner h2{font-size:22px;margin-bottom:8px}
+}
+</style>
 <div class="toast hide" id="toast"></div>
 
 <script>
@@ -295,11 +322,11 @@ function render(){
   $('rows').innerHTML=sec('Upper section')+UP.map(u=>row(u[1],u[0],u[3],u[2])).join('')+
     sub('Total score','',i=>T[i].up)+
     sub('Bonus','If total score is 63 or over · score 35',i=>T[i].bonus||(T[i].up?`<span style="font-size:13px;color:var(--mute)">${63-T[i].up} to go</span>`:''))+
-    sub('Total','Of upper section',i=>T[i].up+T[i].bonus)+
+    sub('Upper total','',i=>T[i].up+T[i].bonus)+
     sec('Lower section')+LOW.map(l=>row(l[1],l[0],l[2])).join('')+
     sub('Yahtzee bonus','✓ for each bonus · score 100 per ✓',ybx)+
-    sub('Total','Of lower section',i=>T[i].low+T[i].yb)+
-    sub('Total','Of upper section',i=>T[i].up+T[i].bonus)+
+    sub('Lower total','',i=>T[i].low+T[i].yb)+
+    sub('Upper total','',i=>T[i].up+T[i].bonus)+
     sub('Grand total','',i=>T[i].all,'tot');
 
   const b=$('banner');b.classList.toggle('hide',st.status!=='done');
