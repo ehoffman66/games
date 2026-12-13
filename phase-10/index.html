@@ -160,6 +160,15 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 .pile .stack::after{content:"";position:absolute;inset:0;transform:translate(3px,3px);border-radius:calc(var(--cw)*.13);background:#0a1f5c;border:2px solid #fff;z-index:-1}
 .pile.go .card{box-shadow:0 0 0 4px var(--gold),0 6px 14px rgba(0,0,0,.4);animation:pulse 1.4s ease-in-out infinite}
 @keyframes pulse{50%{transform:translateY(-4px)}}
+.guide{margin:14px auto 0;max-width:460px;background:rgba(0,0,0,.28);border:2px solid rgba(255,255,255,.35);border-radius:10px;padding:10px 12px;text-align:center}
+.guide:empty{display:none}
+.guide p{margin:0 0 8px;font:600 16px/1.3 Oswald,sans-serif;text-transform:uppercase;letter-spacing:.02em}
+.guide p:last-child{margin-bottom:0}
+.guide .step{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--gold);color:#111;font:400 14px Anton,sans-serif;margin-right:6px;vertical-align:1px}
+.guide .row{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
+.guide .btn{font-size:16px;padding:8px 14px}
+.guide small{display:block;margin-top:8px;font:500 13px/1.35 Inter,sans-serif;opacity:.9;text-transform:none}
+.card.new::after{content:"New";position:absolute;top:-9px;left:50%;transform:translateX(-50%);background:var(--gold);color:#111;font:600 11px/1 Oswald,sans-serif;text-transform:uppercase;padding:3px 6px;border-radius:3px;border:2px solid #111;letter-spacing:.04em}
 .last{text-align:center;font-size:14px;margin:12px 0 0;min-height:1.4em;opacity:.95}
 .laidrow{margin-top:12px;display:grid;gap:8px}
 .lgrp{display:flex;flex-direction:column;gap:3px}
@@ -178,6 +187,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
   <div class="table"><div class="wrap">
     <div class="status" id="status"></div>
     <div class="piles" id="piles"></div>
+    <div class="guide" id="guide"></div>
     <p class="last" id="last"></p>
     <div class="laidrow" id="laid"></div>
   </div></div>
@@ -424,7 +434,7 @@ window.__p10={makeGroup,hitGroup,groupOrder,deal,layDown,hit,discardCard,endHand
 
 /* ---------- App state ---------- */
 let mode='db',db=null,user=null,me=null,baseMe=null,myName='',local=false,cur=null,unsub=null,names={};
-let sel=new Set(),stage=[],stageKey='',sortBy=LS.get('p10-sort','num'),reveal=false,revealKey='',skipPick=null;
+let newCard=null,sel=new Set(),stage=[],stageKey='',sortBy=LS.get('p10-sort','num'),reveal=false,revealKey='',skipPick=null;
 const normName=n=>String(n||'').trim().toLowerCase();
 const mySeat=st=>local?st.turn:st.players.indexOf(me);
 const myTurn=st=>st.status==='playing'&&(local||st.players[st.turn]===me);
@@ -448,7 +458,7 @@ function render(){
   $('codeTag').textContent=local?'Local':st.code;
   // reset local selections when a new turn or hand starts
   const sk=st.code+'|'+st.hand+'|'+st.turn+'|'+(st.status);
-  if(sk!==stageKey){stageKey=sk;sel.clear();skipPick=null;const def=st.phase&&PH[st.phase[mk]];stage=def?def.map(()=>[]):[]}
+  if(sk!==stageKey){stageKey=sk;sel.clear();skipPick=null;newCard=null;const def=st.phase&&PH[st.phase[mk]];stage=def?def.map(()=>[]):[]}
   if(local){const rk=st.hand+'|'+st.turn+'|'+st.status;if(rk!==revealKey){revealKey=rk;reveal=false}}
   const hand=st.hands&&st.hands[mk]?st.hands[mk]:[];
   // drop selections for cards that are gone
@@ -482,6 +492,27 @@ function render(){
   const canTakeTop=canDraw&&top!=null&&!isS(top);
   const canDiscard=turn&&st.step==='play'&&sel.size===1&&(!local||reveal);
   $('piles').innerHTML=st.status==='waiting'?'':`<button class="pile ${canDraw?'go':''}" id="pDeck" ${canDraw?'':'disabled'} aria-label="Draw from the deck"><span class="stack">${cardHTML(-1)}</span>Deck · ${st.deck?st.deck.length:0}</button><button class="pile ${canTakeTop||canDiscard?'go':''}" id="pDisc" ${canTakeTop||canDiscard?'':'disabled'} aria-label="Discard pile"><span class="stack">${top==null?'<div class="card ph"></div>':cardHTML(top)}</span>${canDiscard?'Discard here':'Discard'}</button>`;
+  let gd='';
+  if(st.status==='playing'){
+    if(local&&!reveal){
+      gd=`<p>Pass the phone to ${esc(nameOf(st,st.turn))}</p><div class="row"><button class="btn" id="revealBtn2">I'm ${esc(nameOf(st,st.turn))} · show my cards</button></div>`;
+    }else if(turn&&st.step==='draw'){
+      gd=`<p><span class="step">1</span>Pick up a card</p><div class="row"><button class="btn" id="gDeck">Draw from the deck</button>${top!=null&&!isS(top)?`<button class="btn ghost" id="gDisc">Take the ${esc(cname(top).replace(/^an? /,''))}</button>`:''}</div>${top!=null&&isS(top)?'<small>A Skip on the discard pile can’t be picked up.</small>':'<small>Or tap the deck or the discard pile above.</small>'}`;
+    }else if(turn&&st.step==='play'){
+      const laid=st.laid[mk];
+      if(sel.size===1){
+        const c=[...sel][0];
+        gd=`<p><span class="step">2</span>Discard to end your turn</p><div class="row"><button class="btn" id="gDiscard">Discard the ${esc(cname(c).replace(/^an? /,''))}</button></div><small>${laid?'Or tap a highlighted group on the table to play this card there.':'Tap another card to change your pick.'}</small>`;
+      }else if(sel.size>1){
+        gd=`<p>${sel.size} cards selected</p><small>${laid?'Pick just one card to play on the table or to discard.':'Tap a phase slot below to place them, or pick just one card to discard.'}</small>`;
+      }else{
+        gd=`<p><span class="step">2</span>Tap a card in your hand to discard it</p><small>${laid?'You can also play cards onto any group on the table first. Your turn ends when you discard.':`Got Phase ${st.phase[mk]}? Build it in the slots below and lay it down before you discard.`}</small>`;
+      }
+    }else if(ms>=0&&!local){
+      gd=`<p>Waiting for ${esc(nameOf(st,st.turn))}</p><small>You can plan your phase in the slots below while you wait.</small>`;
+    }
+  }
+  $('guide').innerHTML=gd;
   const lastE=st.log&&st.log.length?st.log[st.log.length-1]:null;
   $('last').textContent=mode==='peer'&&!local&&relay&&!relay.connected()?'Reconnecting to the game server…':lastE?logText(st,lastE):'';
 
@@ -519,10 +550,12 @@ function render(){
     }else{
       if(st.laid[mk]){
         m+=`<div class="mylaid"><div class="groups">${grpHTML(ms)}</div></div>`;
-      }else if(st.status==='playing'){
+      }
+      let slotsHTML='';
+      if(!st.laid[mk]&&st.status==='playing'){
         const def=PH[st.phase[mk]];
         const playing=turn&&st.step==='play';
-        m+=`<div class="slots">${def.map((g,i)=>{
+        slotsHTML=`<h3 style="font-size:16px;margin:14px 0 6px">Build Phase ${st.phase[mk]}</h3><div class="slots">${def.map((g,i)=>{
           const cards=stage[i]||[];const r=cards.length?makeGroup(g[0],g[1],cards):null;
           const cls=r&&!r.err?'ok':r&&r.err&&cards.length>=g[1]?'bad':'';
           return`<div class="slot ${cls}" data-slot="${i}" role="button" tabindex="0"><div class="sh"><span>${gname(g)}</span><em>${r&&!r.err?'Ready ✓':r&&cards.length>=g[1]?esc(r.err):cards.length?`${cards.length} of ${g[1]}`:playing?'Select cards, then tap here':'Plan it now, lay it down on your turn'}</em></div><div class="sc">${cards.map(c=>cardHTML(c)).join('')}${cards.length?`<button class="clr" data-clear="${i}">Clear</button>`:''}</div></div>`;
@@ -530,7 +563,7 @@ function render(){
       }
       const staged=new Set(stage.flat());
       const shown=sortHand(hand.filter(c=>!staged.has(c)));
-      m+=`<div class="hand" id="hand">${shown.map(c=>cardHTML(c,sel.has(c)?'sel':'')).join('')||'<p class="note">No cards left in hand.</p>'}</div>`;
+      m+=`<div class="hand" id="hand">${shown.map(c=>cardHTML(c,(sel.has(c)?'sel ':'')+(c===newCard&&turn?'new':''))).join('')||'<p class="note">No cards left in hand.</p>'}</div>`;
       if(st.status==='playing'){
         const def=PH[st.phase[mk]];
         const allOk=!st.laid[mk]&&stage.length===def.length&&def.every((g,i)=>{const r=makeGroup(g[0],g[1],stage[i]||[]);return!r.err});
@@ -540,6 +573,7 @@ function render(){
         tools.push(`<button class="btn ghost" id="sortBtn">Sort by ${sortBy==='num'?'color':'number'}</button>`);
         if(sel.size)tools.push(`<button class="btn ghost" id="clearSel">Unselect</button>`);
         m+=`<div class="tools">${tools.join('')}</div>`;
+        m+=slotsHTML;
         if(skipPick){
           m+=`<div class="pick">Skip who?${st.players.map((_,i)=>i).filter(i=>i!==st.turn).map(i=>`<button class="btn ghost" data-skip="${i}">${esc(nameOf(st,i))}</button>`).join('')}<button class="btn ghost" data-skip="x">Cancel</button></div>`;
         }
@@ -588,9 +622,13 @@ document.addEventListener('click',e=>{
   const t=e.target;if(!cur||$('game').classList.contains('hide'))return;
   const st=cur,ms=mySeat(st),mk=String(ms),turn=myTurn(st);
   if(t.closest('#revealBtn')){reveal=true;render();return}
-  if(t.closest('#pDeck')){if(turn&&st.step==='draw')act(s=>{drawDeck(s)});return}
+  const drawn=before=>{const h=cur.hands[mk]||[];const c=h.find(x=>!before.includes(x));newCard=c==null?null:c;render()};
+  if(t.closest('#revealBtn2')){reveal=true;render();return}
+  if(t.closest('#pDeck')||t.closest('#gDeck')){if(turn&&st.step==='draw'){const b=st.hands[mk].slice();act(s=>{drawDeck(s)});drawn(b)}return}
+  if(t.closest('#gDisc')){if(turn&&st.step==='draw'){const b=st.hands[mk].slice();act(s=>drawDiscard(s)?undefined:'You can’t pick up a Skip');drawn(b)}return}
+  if(t.closest('#gDiscard')){if(sel.size===1)tryDiscard([...sel][0]);return}
   if(t.closest('#pDisc')){
-    if(turn&&st.step==='draw'){act(s=>drawDiscard(s)?undefined:'You can’t pick up a Skip');return}
+    if(turn&&st.step==='draw'){const b=st.hands[mk].slice();act(s=>drawDiscard(s)?undefined:'You can’t pick up a Skip');drawn(b);return}
     if(turn&&st.step==='play'&&sel.size===1){tryDiscard([...sel][0]);return}
     return;
   }
