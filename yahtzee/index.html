@@ -71,6 +71,10 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-o
 .resume{margin-top:18px;display:grid;gap:8px;max-width:520px}
 .resume:empty{display:none}
 .resume h3{font:400 18px Anton,sans-serif;text-transform:uppercase;letter-spacing:.03em;color:#fff;margin:0}
+.grow{display:flex;gap:6px;align-items:stretch}.grow .gitem{flex:1}
+.xbtn{width:44px;flex:none;border:3px solid var(--line);border-radius:6px;background:var(--card);font:600 22px/1 Inter,sans-serif;color:var(--mute)}
+.resume .xbtn{border-color:#111;background:#fff;color:#111;box-shadow:3px 3px 0 #111}
+.toast .undo{color:var(--gold);font-weight:700;text-decoration:underline;min-height:32px;margin-left:4px}
 .resume .gitem{border-color:#111;box-shadow:3px 3px 0 #111;background:#fff;color:#111}
 .resume .gitem span:last-child{background:var(--gold);padding:2px 8px;border-radius:4px;border:2px solid #111}
 </style>
@@ -380,6 +384,12 @@ const normName=n=>String(n||'').trim().toLowerCase();
 const LS={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 const fresh=()=>({dice:[0,0,0,0,0],held:[false,false,false,false,false],rolls:0});
 
+// games removed from your lists (kept on this device; opening the game again brings it back)
+const HK='yz-hidden';
+function forget(code){const H=LS.get(HK,[]);if(!H.includes(code))H.push(code);LS.set(HK,H.slice(-500));renderLists();toastUndo('Removed game '+code+' from your list.',()=>{unhide(code);renderLists()})}
+function unhide(code){LS.set(HK,LS.get(HK,[]).filter(c=>c!==code))}
+function toastUndo(msg,fn){const t=$('toast');t.innerHTML='';const sp=document.createElement('span');sp.textContent=msg+' ';const b=document.createElement('button');b.textContent='Undo';b.className='undo';b.onclick=()=>{fn();t.classList.add('hide')};t.append(sp,b);t.classList.remove('hide');clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.add('hide'),6000)}
+document.addEventListener('click',e=>{const x=e.target.closest('[data-del]');if(x){e.stopPropagation();forget(x.dataset.del)}},true);
 function toast(msg){const t=$('toast');t.textContent=msg;t.classList.remove('hide');clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.add('hide'),3500)}
 
 async function resolveNames(ids){
@@ -611,6 +621,7 @@ $('localBtn').onclick=()=>{
 };
 
 function openGame(code){
+  unhide(code);
   if(!db){toast('Online play is still connecting…');return}
   if(unsub){try{unsub()}catch(e){}unsub=null}
   local=false;shownDice='';cur=null;
@@ -676,8 +687,13 @@ function renderLists(){
     return`<button class="gitem" data-code="${esc(g.code)}"><span><b>${esc(g.code)}</b> · ${esc(opp?'vs '+who:who)}</span><span>${tag}</span></button>`;
   }).join(''):'<p class="empty">None yet. Start one above.</p>';
   const op=open.filter(g=>g.p1!==me&&Date.now()-(g.updated||0)<864e5).sort((a,b)=>(b.updated||0)-(a.updated||0));
+  {const H=new Set(LS.get(HK,[])),ml=$('myList');
+   [...ml.querySelectorAll('.gitem')].forEach(b=>{if(H.has(b.dataset.code)){b.remove();return}
+     const w=document.createElement('div');w.className='grow';b.replaceWith(w);w.append(b);
+     const x=document.createElement('button');x.className='xbtn';x.dataset.del=b.dataset.code;x.setAttribute('aria-label','Remove game '+b.dataset.code+' from my list');x.textContent='×';w.append(x)});
+   if(!ml.querySelector('.gitem'))ml.innerHTML='<p class="empty">None yet. Start one above.</p>';}
   const act=[...$('myList').querySelectorAll('.gitem')].filter(b=>!/finished/i.test(b.lastElementChild.textContent)).slice(0,3);
-  $('resume').innerHTML=act.length?'<h3>Continue a game</h3>'+act.map(b=>b.outerHTML).join(''):'';
+  $('resume').innerHTML=act.length?'<h3>Continue a game</h3>'+act.map(b=>b.parentNode.outerHTML).join(''):'';
   $('openList').innerHTML=op.length?op.map(g=>`<button class="gitem" data-join="${esc(g.code)}"><span><b>${esc(g.code)}</b> · ${esc(names[g.p1]||'Someone')} is waiting</span><span>Join</span></button>`).join(''):'<p class="empty">No one is waiting right now.</p>';
 }
 $('resume').addEventListener('click',e=>{const b=e.target.closest('.gitem');if(!b)return;const t=$('myList').querySelector(`[data-code="${b.dataset.code}"]`);if(t)t.click()});
@@ -777,6 +793,7 @@ function blankGame(code){
   $('banner').classList.add('hide');$('rollBtn').parentElement.classList.add('hide');
 }
 async function peerOpen(code,fresh0){
+  unhide(code);
   closeT();
   me=(LS.get('yz-seats',{})[code])||baseMe;local=false;shownDice='';openCode=code;
   const saved=LS.get('yz-games',{})[code];
