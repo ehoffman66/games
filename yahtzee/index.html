@@ -506,7 +506,7 @@ function render(){
   const T=[0,1].map(i=>totals(st.scores[i],st.yb[i]));
   const WC=winChance(st);
   $('players').innerHTML=[0,1].map(i=>`<div class="pl ${st.status==='playing'&&st.turn===i?'turn':''}"><small>${esc(nameOf(st,i))}</small><b>${T[i].all}</b>${WC?`<span class="wc"><i style="width:${Math.round(WC[i]*100)}%"></i><em>${pct(WC[i])} to win</em></span>`:''}</div>`).join('');
-  $('wcNote').textContent=WC?'Win chance plays out the boxes each player has left, not just the score.':'';
+  $('wcNote').textContent='';
   $('h0').textContent=nameOf(st,0).replace(' (you)','');$('h1').textContent=nameOf(st,1).replace(' (you)','');
 
   // dice
