@@ -2,7 +2,10 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Yahtzee online</title>
 <meta name="claude:search" content="A two-player online Yahtzee dice game. Create a game, share the game code, and take turns rolling five dice up to three times, holding the ones you want and filling in a classic 13-box score card. Red felt dice tray with white dice and a ruled score pad; also playable pass-and-play on one device.">
 <meta name="theme-color" content="#111111">
@@ -988,6 +991,20 @@ td.lbl .mini .die{background:#fff}
   #game .desk{grid-column:2;grid-row:1/-1;overflow-y:auto;border-top:0;border-left:6px solid #111;box-shadow:inset 8px 0 16px -6px rgba(0,0,0,.55)}
   #game .desk>.sheet{overflow:visible;padding:22px 14px 20px;margin:0;max-width:none}
   #game .top .bar{padding:4px 0}
+}
+</style>
+<style>
+/* Full screen: draw behind the status bar and around rounded corners, keep content clear of them */
+html{background:#2a0d10}
+.wrap{padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}
+#lobby .hero{padding-top:calc(30px + env(safe-area-inset-top))}
+#game .top{padding-top:env(safe-area-inset-top)}
+#lobby .lists,.desk .sheet{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
+.toast{bottom:calc(20px + env(safe-area-inset-bottom))}
+@media (min-width:600px) and (min-height:480px){
+  #game .desk>.sheet{padding-top:calc(22px + env(safe-area-inset-top));padding-bottom:calc(20px + env(safe-area-inset-bottom))}
+  #game .tray{padding-bottom:calc(18px + env(safe-area-inset-bottom))}
+  #game .mine{padding-bottom:calc(8px + env(safe-area-inset-bottom))}
 }
 </style>
 </body>

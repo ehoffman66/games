@@ -2,7 +2,10 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Phase 10</title>
 <meta name="claude:search" content="Phase 10, the rummy-style card game, for 2 to 4 players online with a game code or pass-and-play on one device. Draw, build each of the ten phases from sets, runs and colors, hit cards onto the table, and skip your friends. Blue card-table felt, bright red, blue, green and yellow number cards, and a paper score sheet that tracks phases and points.">
 <meta name="theme-color" content="#0b1f5c">
@@ -1103,6 +1106,20 @@ setupAlertsUI();
   #game .desk{grid-column:2;grid-row:1/-1;overflow-y:auto;border-top:0;border-left:6px solid #111;box-shadow:inset 8px 0 16px -6px rgba(0,0,0,.55)}
   #game .desk>.sheet{overflow:visible;padding:22px 14px 20px;margin:0;max-width:none}
   #game .top .bar{padding:4px 0}
+}
+</style>
+<style>
+/* Full screen: draw behind the status bar and around rounded corners, keep content clear of them */
+html{background:var(--night)}
+.wrap{padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}
+#lobby .hero{padding-top:calc(30px + env(safe-area-inset-top))}
+#game .top{padding-top:env(safe-area-inset-top)}
+#lobby .lists,.desk .sheet{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
+.toast{bottom:calc(20px + env(safe-area-inset-bottom))}
+@media (min-width:600px) and (min-height:480px){
+  #game .desk>.sheet{padding-top:calc(22px + env(safe-area-inset-top));padding-bottom:calc(20px + env(safe-area-inset-bottom))}
+  #game .tray{padding-bottom:calc(18px + env(safe-area-inset-bottom))}
+  #game .mine{padding-bottom:calc(8px + env(safe-area-inset-bottom))}
 }
 </style>
 </body>
