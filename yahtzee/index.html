@@ -1010,5 +1010,10 @@ html{background:#2a0d10}
   #game .desk>.sheet{padding-left:14px;padding-right:max(14px,calc(env(safe-area-inset-right) + 8px))}
 }
 </style>
+<style>
+/* dice size themselves to the room they actually have (screen edges, status bar strip, half screen) */
+.dice{container-type:inline-size;gap:10px;--s:min(72px,calc((100cqw - 40px)/5))}
+#game .dice{gap:10px;--s:min(76px,calc((100cqw - 40px)/5))}
+</style>
 </body>
 </html>
