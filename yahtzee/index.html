@@ -44,7 +44,18 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-o
 .die.blank i{visibility:hidden}
 .die.held{transform:translateY(-6px);box-shadow:0 0 0 2px #111,0 0 0 6px var(--gold),0 10px 16px rgba(0,0,0,.4)}
 .die.held::after{content:"HELD";position:absolute;bottom:-30px;left:50%;transform:translateX(-50%);font:600 13px Oswald,sans-serif;letter-spacing:.06em;color:#111;background:var(--gold);padding:0 6px;border-radius:3px}
-.die.roll{animation:tumble .5s ease-out}
+.die.roll{animation:none}
+.die.tumble{animation:hop 700ms cubic-bezier(.3,.7,.4,1) both;will-change:transform}
+@keyframes hop{
+  0%{transform:translate(var(--x0),-4px) rotate(var(--r0)) scale(.82)}
+  30%{transform:translate(calc(var(--x0)*.5),-46px) rotate(calc(var(--r0)*.45)) scale(1.08)}
+  58%{transform:translate(0,0) rotate(-7deg) scale(1.06,.9)}
+  72%{transform:translate(0,-10px) rotate(4deg) scale(.98,1.03)}
+  86%{transform:translate(0,0) rotate(-1deg) scale(1.02,.97)}
+  100%{transform:none}
+}
+.die.blank{background:radial-gradient(circle at 30% 22%,rgba(255,255,255,.55),rgba(255,255,255,.28));box-shadow:0 0 0 2px rgba(0,0,0,.55),0 4px 0 2px rgba(0,0,0,.35);opacity:.9}
+.die.blank::before{content:"?";position:absolute;inset:0;display:grid;place-items:center;font:400 calc(var(--s,56px)*.5)/1 Anton,Impact,sans-serif;color:rgba(0,0,0,.35)}
 @keyframes tumble{0%{transform:rotate(-200deg) scale(.6);opacity:.3}60%{transform:rotate(15deg) scale(1.08)}100%{transform:none}}
 #lobby .hero{background:var(--felt);background-image:radial-gradient(rgba(0,0,0,.08) 1px,transparent 1.5px);background-size:6px 6px;color:#fff;padding:34px 0 32px;border-bottom:6px solid #111}
 .hero h1{font-size:clamp(52px,14vw,92px)}
@@ -427,6 +438,41 @@ const isPeerMode=()=>typeof mode!=='undefined'&&mode==='peer';
 let actx=null;const baseTitle=document.title;
 function unlockAudio(){try{if(!actx){const A=window.AudioContext||window.webkitAudioContext;if(A)actx=new A()}if(actx&&actx.state==='suspended')actx.resume()}catch(e){}}
 document.addEventListener('pointerdown',()=>{unlockAudio();if(document.title!==baseTitle)document.title=baseTitle},{passive:true});
+// ---- dice roll: each rolled die hops, spins and flickers through faces, then lands in turn ----
+const reduceMotion=()=>{try{return matchMedia('(prefers-reduced-motion: reduce)').matches}catch(e){return false}};
+function setFace(el,v){[...el.children].forEach((pip,j)=>pip.classList.toggle('on',PIPS[v].includes(j)))}
+function rattle(n){
+  if(!actx||!LS.get('alert-sound',true))return;
+  try{
+    const t0=actx.currentTime,len=Math.floor(actx.sampleRate*.03);
+    for(let k=0;k<n;k++){
+      const buf=actx.createBuffer(1,len,actx.sampleRate),d=buf.getChannelData(0);
+      for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/len,3);
+      const src=actx.createBufferSource(),bp=actx.createBiquadFilter(),g=actx.createGain();
+      src.buffer=buf;bp.type='bandpass';bp.frequency.value=1800+Math.random()*2200;bp.Q.value=2.5;
+      const t=t0+k*.045+Math.random()*.03;g.gain.setValueAtTime(.35*(1-k/(n+2)),t);
+      src.connect(bp);bp.connect(g);g.connect(actx.destination);src.start(t);
+    }
+  }catch(e){}
+}
+function tumbleDice(dEl,dice,anim){
+  if(reduceMotion())return;
+  const els=[...dEl.children];let order=0,last=0;
+  els.forEach((el,i)=>{
+    if(!anim[i])return;
+    const delay=order++*70,dur=640+Math.random()*120;last=Math.max(last,delay+dur);
+    el.classList.remove('roll');
+    el.style.setProperty('--x0',(Math.random()*60-30).toFixed(0)+'px');
+    el.style.setProperty('--r0',(Math.random()<.5?-1:1)*(300+Math.random()*240)+'deg');
+    el.style.animationDelay=delay+'ms';el.style.animationDuration=dur+'ms';
+    el.classList.add('tumble');
+    const tick=setInterval(()=>setFace(el,1+Math.floor(Math.random()*6)),55);
+    setTimeout(()=>{clearInterval(tick);setFace(el,dice[i])},delay+dur*.62);
+    setTimeout(()=>{el.classList.remove('tumble');el.style.animationDelay=el.style.animationDuration=''},delay+dur+20);
+  });
+  rattle(4+order*2);
+  setTimeout(()=>{try{navigator.vibrate&&navigator.vibrate(25)}catch(e){}},last);
+}
 function chime(){
   if(!actx)return;
   try{const t=actx.currentTime;[784,1047,1319].forEach((f,i)=>{const o=actx.createOscillator(),g=actx.createGain();o.type='triangle';o.frequency.value=f;const t0=t+i*.13;g.gain.setValueAtTime(0,t0);g.gain.linearRampToValueAtTime(.22,t0+.02);g.gain.exponentialRampToValueAtTime(.001,t0+.45);o.connect(g);g.connect(actx.destination);o.start(t0);o.stop(t0+.5)})}catch(e){}
@@ -513,9 +559,13 @@ function render(){
   const key=st.dice.join('')+'|'+st.rolls+'|'+st.turn;
   const prev=shownDice.split('|')[0]||'';
   const anim=key!==shownDice&&st.rolls>0?st.dice.map((v,i)=>!st.held[i]&&(prev[i]!==String(v)||shownDice.split('|')[1]!==String(st.rolls))):[];
-  shownDice=key;
   const dEl=$('dice');
-  dEl.innerHTML=st.dice.map((v,i)=>dieHTML(v,(st.held[i]?'held ':'')+(anim[i]?'roll':''))).join('');
+  // rebuild the dice only when their faces change, so a roll in progress isn't cut short
+  if(key!==shownDice||dEl.children.length!==5){
+    dEl.innerHTML=st.dice.map((v,i)=>dieHTML(v,(st.held[i]?'held ':'')+(anim[i]?'roll':''))).join('');
+    if(anim.some(Boolean))tumbleDice(dEl,st.dice,anim);
+  }else [...dEl.children].forEach((el,i)=>el.classList.toggle('held',!!st.held[i]));
+  shownDice=key;
   dEl.classList.toggle('locked',!myTurn||st.rolls===0||st.rolls>=3);
   [...dEl.children].forEach((el,i)=>{el.setAttribute('role','button');el.setAttribute('aria-label',`Die ${i+1}: ${st.dice[i]||'not rolled'}${st.held[i]?', held':''}`);el.tabIndex=myTurn&&st.rolls>0&&st.rolls<3?0:-1});
 
