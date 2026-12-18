@@ -302,6 +302,15 @@ tr.tot td.lbl{font:400 18px Anton,sans-serif}
   #game .sheet{padding-top:20px}
 }
 </style>
+<div class="pickbar hide" id="pickBar" role="dialog" aria-live="polite"><span id="pickTxt"></span><span class="pbtns"><button class="btn" id="pickYes">Score it</button><button class="btn ghost" id="pickNo">Cancel</button></span></div>
+<style>
+.pickbar{position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:8;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:10px 14px;width:min(560px,calc(100vw - 24px));padding:12px 14px;background:#111;color:#fff;border:3px solid var(--gold);border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.5);font:600 18px Oswald,sans-serif;text-transform:uppercase;letter-spacing:.03em;text-align:center;animation:pbin .18s ease-out}
+.pickbar .pbtns{display:flex;gap:10px}
+.pickbar .btn{font-size:16px;padding:8px 16px}
+@keyframes pbin{from{transform:translate(-50%,20px);opacity:0}}
+.cell.picked{background:var(--gold);color:#111;border:2px solid #111;box-shadow:0 0 0 3px rgba(255,212,0,.45)}
+.pad .cell.picked{background:#ffd400;color:var(--pen);border:2px solid #111}
+</style>
 <div class="toast hide" id="toast"></div>
 
 <script>
@@ -561,6 +570,7 @@ function render(){
   const anim=key!==shownDice&&st.rolls>0?st.dice.map((v,i)=>!st.held[i]&&(prev[i]!==String(v)||shownDice.split('|')[1]!==String(st.rolls))):[];
   const dEl=$('dice');
   // rebuild the dice only when their faces change, so a roll in progress isn't cut short
+  if(key!==shownDice)pick=null;
   if(key!==shownDice||dEl.children.length!==5){
     dEl.innerHTML=st.dice.map((v,i)=>dieHTML(v,(st.held[i]?'held ':'')+(anim[i]?'roll':''))).join('');
     if(anim.some(Boolean))tumbleDice(dEl,st.dice,anim);
@@ -590,10 +600,13 @@ function render(){
   // sheet
   const canPick=myTurn&&st.rolls>0;
   const opt=canPick?options(st.scores[st.turn],st.dice):{open:[],joker:false};
+  if(pick&&!(isMyTurn(st)&&st.rolls>0&&options(st.scores[st.turn],st.dice).open.includes(pick)))pick=null;
+  {const bar=$('pickBar');bar.classList.toggle('hide',!pick);
+   if(pick){const o=options(st.scores[st.turn],st.dice),v=raw(pick,st.dice,o.joker);$('pickTxt').textContent=`Score ${v} in ${boxName(pick)}?`}}
   const cell=(i,k)=>{
     const v=st.scores[i][k];
     if(v!==undefined)return v;
-    if(i===st.turn&&canPick&&opt.open.includes(k)){const p=raw(k,st.dice,opt.joker);return`<button class="cell ${p?'':'zero'}" data-k="${k}" aria-label="Score ${p}">${p}</button>`}
+    if(i===st.turn&&canPick&&opt.open.includes(k)){const p=raw(k,st.dice,opt.joker);return k===pick?`<button class="cell picked" data-k="${k}" aria-label="Confirm ${p} in ${boxName(k)}">${p} ✓</button>`:`<button class="cell ${p?'':'zero'}" data-k="${k}" aria-label="Pick ${boxName(k)} for ${p}">${p}</button>`}
     return'';
   };
   const meCls=i=>(!local&&i===mine)||(local&&i===st.turn)?'v me':'v';
@@ -718,9 +731,21 @@ function toggleHold(i){
 }
 $('dice').addEventListener('click',e=>{const d=e.target.closest('.die');if(d)toggleHold([...d.parentNode.children].indexOf(d))});
 $('dice').addEventListener('keydown',e=>{if(e.key!=='Enter'&&e.key!==' ')return;const d=e.target.closest('.die');if(d){e.preventDefault();toggleHold([...d.parentNode.children].indexOf(d))}});
+let pick=null;
+const boxName=k=>[...UP,...LOW].find(x=>x[0]===k)[1];
 $('rows').addEventListener('click',e=>{
   const b=e.target.closest('.cell');if(!b||!cur||!isMyTurn(cur)||cur.rolls===0)return;
-  const st=copy(),p=st.turn,sc=st.scores[p],k=b.dataset.k;
+  const k=b.dataset.k;
+  if(pick!==k){pick=k;render();return}   // first tap picks the box, second tap (or Score it) confirms
+  scoreBox(k);
+});
+$('pickBar').addEventListener('click',e=>{
+  if(e.target.closest('#pickYes')&&pick)scoreBox(pick);
+  else if(e.target.closest('#pickNo')){pick=null;render()}
+});
+function scoreBox(k){
+  pick=null;if(!cur||!isMyTurn(cur)||cur.rolls===0)return;
+  const st=copy(),p=st.turn,sc=st.scores[p];
   const opt=options(sc,st.dice);if(!opt.open.includes(k))return;
   const isYz=Math.max(...counts(st.dice))===5,bonus=isYz&&sc.yz===50;
   const v=raw(k,st.dice,opt.joker);
@@ -730,7 +755,7 @@ $('rows').addEventListener('click',e=>{
   if(filled(st.scores[0])&&filled(st.scores[1]))st.status='done';
   else st.turn=1-p;
   save(st);
-});
+}
 $('rematchBtn').onclick=()=>{
   const st=copy();
   if(st.status!=='done')return;
