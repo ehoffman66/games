@@ -418,6 +418,32 @@ const gname=([t,n])=>t==='set'?`Set of ${n}`:t==='run'?`Run of ${n}`:`${n} of on
 const phText=p=>PH[p].map(g=>{const [t,n]=g;return t==='set'?`1 set of ${n}`:t==='run'?`1 run of ${n}`:`${n} cards of one color`}).join(' + ').replace('1 set of 3 + 1 set of 3','2 sets of 3').replace('1 set of 4 + 1 set of 4','2 sets of 4');
 
 // Build a laid-down group from cards, or explain why not
+// Find a way to make phase p from a hand: uses the fewest wilds, then adds extra matching
+// number cards to each group so fewer points are left in hand. Returns [[cards],...] or null.
+function findPhase(hand,p){
+  const def=PH[p];if(!def)return null;
+  function options(t,n,pool){
+    const nat=pool.filter(isN),wl=pool.filter(isW),out=[];
+    if(t==='set'){for(let v=1;v<=12;v++){const m=nat.filter(c=>val(c)===v);if(!m.length)continue;const use=m.slice(0,n),need=n-use.length;if(need<=wl.length)out.push({cards:use.concat(wl.slice(0,need)),w:need})}}
+    else if(t==='color'){for(let k=0;k<4;k++){const m=nat.filter(c=>col(c)===k);if(!m.length)continue;const use=m.slice(0,n),need=n-use.length;if(need<=wl.length)out.push({cards:use.concat(wl.slice(0,need)),w:need})}}
+    else{for(let lo=1;lo+n-1<=12;lo++){const use=[];for(let v=lo;v<lo+n;v++){const c=nat.find(x=>val(x)===v&&!use.includes(x));if(c!=null)use.push(c)}if(!use.length)continue;const need=n-use.length;if(need<=wl.length)out.push({cards:use.concat(wl.slice(0,need)),w:need})}}
+    return out;
+  }
+  let best=null;
+  const go=(i,pool,acc,w)=>{
+    if(i===def.length){if(!best||w<best.w)best={groups:acc,w};return}
+    for(const o of options(def[i][0],def[i][1],pool)){const rest=pool.slice();removeCards(rest,o.cards);go(i+1,rest,acc.concat([o.cards]),w+o.w)}
+  };
+  go(0,hand.slice(),[],0);
+  if(!best)return null;
+  // extend each group with extra number cards that still fit
+  const rest=hand.slice();removeCards(rest,best.groups.flat());
+  return best.groups.map((cards,i)=>{
+    let g=makeGroup(def[i][0],def[i][1],cards);if(g.err)return cards;
+    let grew=true;while(grew){grew=false;for(const c of rest.filter(isN)){const ng=hitGroup(g,c);if(ng){g=ng;rest.splice(rest.indexOf(c),1);grew=true;break}}}
+    return g.c;
+  });
+}
 function makeGroup(t,min,cards){
   if(cards.some(isS))return{err:'Skips can’t be used in a phase'};
   if(cards.length<min)return{err:`Needs ${min} cards`};
@@ -539,7 +565,7 @@ function startGame(st){
   st.hand=1;st.history=[];st.log=[];st.winner=null;st.dealer=st.dealer==null?N(st)-1:(st.dealer+1)%N(st);st.recorded=false;
   deal(st);
 }
-window.__p10={makeGroup,hitGroup,groupOrder,deal,layDown,hit,discardCard,endHand,startGame};
+window.__p10={makeGroup,hitGroup,groupOrder,deal,layDown,hit,discardCard,endHand,startGame,findPhase};
 
 /* ---------- App state ---------- */
 let mode='db',db=null,user=null,me=null,baseMe=null,myName='',local=false,cur=null,unsub=null,names={};
@@ -608,7 +634,8 @@ function render(){
     if(local&&!reveal){
       gd=`<p>Pass the phone to ${esc(nameOf(st,st.turn))}</p><div class="row"><button class="btn" id="revealBtn2">I'm ${esc(nameOf(st,st.turn))} · show my cards</button></div>`;
     }else if(turn&&st.step==='draw'){
-      gd=`<p><span class="step">1</span>Pick up a card</p><div class="row"><button class="btn" id="gDeck">Draw from the deck</button>${top!=null&&!isS(top)?`<button class="btn ghost" id="gDisc">Take the ${esc(cname(top).replace(/^an? /,''))}</button>`:''}</div>${top!=null&&isS(top)?'<small>A Skip on the discard pile can’t be picked up.</small>':'<small>Or tap the deck or the discard pile above.</small>'}`;
+      const ready=!st.laid[mk]&&findPhase(st.hands[mk],st.phase[mk]);
+      gd=`${ready?`<p style="color:var(--gold)">You already have Phase ${st.phase[mk]}. Draw, then lay it down.</p>`:''}<p><span class="step">1</span>Pick up a card</p><div class="row"><button class="btn" id="gDeck">Draw from the deck</button>${top!=null&&!isS(top)?`<button class="btn ghost" id="gDisc">Take the ${esc(cname(top).replace(/^an? /,''))}</button>`:''}</div>${top!=null&&isS(top)?'<small>A Skip on the discard pile can’t be picked up.</small>':'<small>Or tap the deck or the discard pile above.</small>'}`;
     }else if(turn&&st.step==='play'){
       const laid=st.laid[mk];
       if(sel.size===1){
@@ -616,6 +643,8 @@ function render(){
         gd=`<p><span class="step">2</span>Discard to end your turn</p><div class="row"><button class="btn" id="gDiscard">Discard the ${esc(cname(c).replace(/^an? /,''))}</button></div><small>${laid?'Or tap a highlighted group on the table to play this card there.':'Tap another card to change your pick.'}</small>`;
       }else if(sel.size>1){
         gd=`<p>${sel.size} cards selected</p><small>${laid?'Pick just one card to play on the table or to discard.':'Tap a phase slot below to place them, or pick just one card to discard.'}</small>`;
+      }else if(!laid&&findPhase(st.hands[mk],st.phase[mk])){
+        gd=`<p>🎉 Phase ${st.phase[mk]} is ready!</p><div class="row"><button class="btn" id="autoLay">Lay it down</button><button class="btn ghost" id="autoShow">Show me first</button></div><small>Lay it down, then play extra cards on the table and discard to end your turn.</small>`;
       }else{
         gd=`<p><span class="step">2</span>Tap a card in your hand to discard it</p><small>${laid?'You can also play cards onto any group on the table first. Your turn ends when you discard.':`Got Phase ${st.phase[mk]}? Build it in the slots below and lay it down before you discard.`}</small>`;
       }
@@ -666,7 +695,7 @@ function render(){
       if(!st.laid[mk]&&st.status==='playing'){
         const def=PH[st.phase[mk]];
         const playing=turn&&st.step==='play';
-        slotsHTML=`<h3 style="font-size:16px;margin:14px 0 6px">Build Phase ${st.phase[mk]}</h3><div class="slots">${def.map((g,i)=>{
+        slotsHTML=`<div class="buildhead"><h3>Build Phase ${st.phase[mk]}</h3><button class="btn ghost" id="autoFill">Auto-fill</button></div><div class="slots">${def.map((g,i)=>{
           const cards=stage[i]||[];const r=cards.length?makeGroup(g[0],g[1],cards):null;
           const cls=r&&!r.err?'ok':r&&r.err&&cards.length>=g[1]?'bad':'';
           return`<div class="slot ${cls}" data-slot="${i}" role="button" tabindex="0"><div class="sh"><span>${gname(g)}</span><em>${r&&!r.err?'Ready ✓':r&&cards.length>=g[1]?esc(r.err):cards.length?`${cards.length} of ${g[1]}`:playing?'Select cards, then tap here':'Plan it now, lay it down on your turn'}</em></div><div class="sc">${cards.map(c=>cardHTML(c)).join('')}${cards.length?`<button class="clr" data-clear="${i}">Clear</button>`:''}</div></div>`;
@@ -674,7 +703,8 @@ function render(){
       }
       const staged=new Set(stage.flat());
       const shown=sortHand(hand.filter(c=>!staged.has(c)));
-      m+=`<div class="hand" id="hand">${shown.map(c=>cardHTML(c,(sel.has(c)?'sel ':'')+(c===newCard&&turn?'new':''))).join('')||'<p class="note">No cards left in hand.</p>'}</div>`;
+      const fitsTable=c=>st.laid[mk]&&st.players.some((_,j)=>(st.laid[String(j)]||[]).some(g=>hitGroup(g,c)));
+      m+=`<div class="hand" id="hand">${shown.map(c=>cardHTML(c,(sel.has(c)?'sel ':'')+(c===newCard&&turn?'new ':'')+(turn&&st.step==='play'&&fitsTable(c)?'fits':''))).join('')||'<p class="note">No cards left in hand.</p>'}</div>`;
       if(st.status==='playing'){
         const def=PH[st.phase[mk]];
         const allOk=!st.laid[mk]&&stage.length===def.length&&def.every((g,i)=>{const r=makeGroup(g[0],g[1],stage[i]||[]);return!r.err});
@@ -755,6 +785,15 @@ document.addEventListener('click',e=>{
   }
   const g=t.closest('.grp.can');
   if(g&&sel.size===1){const c=[...sel][0];act(s=>hit(s,+g.dataset.s,+g.dataset.g,c)?undefined:'That card doesn’t fit there');return}
+  if(t.closest('#autoLay')){const g=findPhase(st.hands[mk],st.phase[mk]);if(!g){toast('Your phase isn\u2019t in your hand any more');render();return}stage=g;sel.clear();act(s=>{const err=layDown(s,g.map(x=>x.slice()));return err||undefined});return}
+  if(t.closest('#autoShow')||t.closest('#autoFill')){
+    const g=st.hands&&st.hands[mk]&&findPhase(st.hands[mk],st.phase[mk]);
+    if(!g){toast(`No Phase ${st.phase[mk]} in your hand yet. Keep collecting.`);return}
+    stage=g.map(x=>x.slice());sel.clear();render();
+    const el=document.querySelector('.slots');if(el)el.scrollIntoView({behavior:'smooth',block:'center'});
+    if(myTurn(st)&&st.step==='play')toast('Your phase is in the slots. Tap Lay down when you\u2019re ready.');else toast('Your phase is planned. Lay it down after you draw on your turn.');
+    return;
+  }
   if(t.closest('#layBtn')){const groups=stage.map(x=>x.slice());act(s=>{const err=layDown(s,groups);return err||undefined});return}
   if(t.closest('#discBtn')){if(sel.size===1)tryDiscard([...sel][0]);return}
   const sp=t.closest('[data-skip]');
@@ -854,7 +893,7 @@ function showLobby(){
 function showGame(){$('lobby').classList.add('hide');$('game').classList.remove('hide');window.scrollTo(0,0)}
 $('backBtn').onclick=showLobby;
 $('localBtn').onclick=()=>{
-  closeAll();local=true;
+  closeAll();local=true;reveal=false;revealKey='';stageKey='';
   const n=+$('ppN').value;
   cur={code:'',players:[...Array(n)].map((_,i)=>'p'+i),names:{},status:'waiting',game:1,dealer:null,log:[]};
   startGame(cur);showGame();render();
@@ -1369,6 +1408,12 @@ html{background:var(--night)}
   #game .leftcol>.mine{flex:1 0 auto}
   #game .desk{grid-row:1}
 }
+</style>
+<style>
+.buildhead{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:14px 0 6px}
+.buildhead h3{font-size:16px;margin:0}
+.buildhead .btn{font-size:14px;padding:6px 14px;min-height:40px}
+.card.fits{outline:3px solid #22c55e;outline-offset:2px}
 </style>
 </body>
 </html>
