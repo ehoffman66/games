@@ -587,7 +587,30 @@ function sortHand(h){
   const key=c=>isS(c)?[9,99,0]:isW(c)?[8,98,0]:sortBy==='color'?[col(c),val(c),c]:[0,val(c),col(c)];
   return h.slice().sort((a,b)=>{const x=key(a),y=key(b);return x[0]-y[0]||x[1]-y[1]||x[2]-y[2]});
 }
+// Keep what you just tapped (a card, a slot, a group, a button) in the same spot on screen
+// while the page redraws around it, so selecting cards never makes the page jump.
+let anchorKey=null,anchorTimer=0;
+function anchorFor(el){
+  if(el.matches('#hand .card'))return`#hand .card[data-c="${el.dataset.c}"]`;
+  if(el.matches('[data-slot]'))return`[data-slot="${el.dataset.slot}"]`;
+  if(el.matches('[data-clear]'))return`[data-slot="${el.dataset.clear}"]`;
+  if(el.matches('.grp'))return`.grp[data-s="${el.dataset.s}"][data-g="${el.dataset.g}"]`;
+  if(el.id)return'#'+el.id;
+  return null;
+}
+document.addEventListener('click',e=>{
+  if($('game').classList.contains('hide'))return;
+  const a=e.target.closest('#hand .card,[data-clear],[data-slot],.grp,#mineIn button[id],#guide button[id]');
+  anchorKey=a?anchorFor(a):null;clearTimeout(anchorTimer);anchorTimer=setTimeout(()=>anchorKey=null,1500);
+},true);
+function scrollerOf(el){for(let n=el.parentElement;n;n=n.parentElement){const o=getComputedStyle(n).overflowY;if((o==='auto'||o==='scroll')&&n.scrollHeight>n.clientHeight)return n}return document.scrollingElement}
 function render(){
+  const a=anchorKey&&document.querySelector(anchorKey),top=a?a.getBoundingClientRect().top:0,sc=a?scrollerOf(a):null;
+  renderInner();
+  const b=anchorKey&&document.querySelector(anchorKey);
+  if(a&&b){const d=b.getBoundingClientRect().top-top;if(Math.abs(d)>1){if(sc===document.scrollingElement)window.scrollBy(0,d);else sc.scrollTop+=d}}
+}
+function renderInner(){
   queueMicrotask(()=>maybeCelebrate(cur));
   if(cur&&!myTurn(cur)&&document.title!==baseTitle)document.title=baseTitle;
   const st=cur;if(!st)return;
@@ -1415,5 +1438,6 @@ html{background:var(--night)}
 .buildhead .btn{font-size:14px;padding:6px 14px;min-height:40px}
 .card.fits{outline:3px solid #22c55e;outline-offset:2px}
 </style>
+<style>html,#game .leftcol{overflow-anchor:none}</style>
 </body>
 </html>
