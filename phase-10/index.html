@@ -582,6 +582,18 @@ function nameOf(st,i){
 const who=(st,i)=>!local&&st.players[i]===me?'You':nameOf(st,i);
 const logText=(st,e)=>{const m=e.m.replace(/\{(\d)\}/g,(_,d)=>{const i=+d;return!local&&st.players[i]===me?'you':nameOf(st,i)});return e.s<0?m:`${who(st,e.s)} ${m}`};
 
+/* ---------- Planned phase (kept per player, per hand) ---------- */
+let planKeyNow='';const plans={};
+function planKey(st,mk){if(!st.phase||st.status!=='playing'&&st.status!=='handover'||mk==null||mk<0||mk==='-1')return'';return(local?'local':st.code)+'|'+(st.game||1)+'|'+st.hand+'|'+mk+'|'+st.phase[mk]}
+function loadPlan(k){if(plans[k])return plans[k];const all=local?{}:LS.get('p10-plans',{});return all[k]||null}
+function savePlan(k,stg){
+  plans[k]=stg.map(g=>g.slice());if(local)return;
+  const all=LS.get('p10-plans',{});const has=stg.some(g=>g.length);
+  if(has)all[k]=plans[k];else delete all[k];
+  const keys=Object.keys(all);if(keys.length>60)keys.slice(0,keys.length-60).forEach(x=>delete all[x]);
+  LS.set('p10-plans',all);
+}
+
 /* ---------- Render ---------- */
 function sortHand(h){
   const key=c=>isS(c)?[9,99,0]:isW(c)?[8,98,0]:sortBy==='color'?[col(c),val(c),c]:[0,val(c),col(c)];
@@ -618,12 +630,16 @@ function renderInner(){
   $('codeTag').textContent=local?'Local':st.code;
   // reset local selections when a new turn or hand starts
   const sk=st.code+'|'+st.hand+'|'+st.turn+'|'+(st.status);
-  if(sk!==stageKey){stageKey=sk;sel.clear();skipPick=null;newCard=null;const def=st.phase&&PH[st.phase[mk]];stage=def?def.map(()=>[]):[]}
+  if(sk!==stageKey){stageKey=sk;sel.clear();skipPick=null;newCard=null}
+  // your planned phase belongs to you for this hand: it survives other turns, your own turn and reloads
+  {const def=st.phase&&PH[st.phase[mk]],pk=planKey(st,mk);
+   if(pk!==planKeyNow){planKeyNow=pk;const saved=pk&&loadPlan(pk);stage=def?def.map((_,i)=>saved&&Array.isArray(saved[i])?saved[i].slice():[]):[]}}
   if(local){const rk=st.hand+'|'+st.turn+'|'+st.status;if(rk!==revealKey){revealKey=rk;reveal=false}}
   const hand=st.hands&&st.hands[mk]?st.hands[mk]:[];
   // drop selections for cards that are gone
   for(const c of[...sel])if(!hand.includes(c))sel.delete(c);
   stage=stage.map(g=>g.filter(c=>hand.includes(c)));
+  if(planKeyNow)savePlan(planKeyNow,stage);
 
   // opponents
   const others=st.status==='waiting'?[]:st.players.map((_,i)=>i);
