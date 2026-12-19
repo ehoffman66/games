@@ -616,10 +616,23 @@ document.addEventListener('click',e=>{
   anchorKey=a?anchorFor(a):null;clearTimeout(anchorTimer);anchorTimer=setTimeout(()=>anchorKey=null,1500);
 },true);
 function scrollerOf(el){for(let n=el.parentElement;n;n=n.parentElement){const o=getComputedStyle(n).overflowY;if((o==='auto'||o==='scroll')&&n.scrollHeight>n.clientHeight)return n}return document.scrollingElement}
+// With no recent tap (say, another player just moved), hold the first thing in view in place.
+const ANCHORS=['#hand','.myhead','.mylaid','.buildhead','[data-slot="0"]','[data-slot="1"]','#mineIn .tools','.result','.waitbox','.desk','#sheet','#logBox','#laid','#guide','#piles'];
+function autoAnchor(){
+  if($('game').classList.contains('hide'))return null;
+  const sc=scrollerOf($('mineIn')),doc=sc===document.scrollingElement;
+  if((doc?window.scrollY:sc.scrollTop)<=0)return null;
+  const top0=doc?0:sc.getBoundingClientRect().top;
+  // your own area first, then the score sheet, then the table: the first one in view is held still
+  for(const key of ANCHORS){const el=document.querySelector(key);if(!el||scrollerOf(el)!==sc)continue;const t=el.getBoundingClientRect().top;if(t>=top0-2&&t<innerHeight-40)return{el,key,t}}
+  return null;
+}
 function render(){
-  const a=anchorKey&&document.querySelector(anchorKey),top=a?a.getBoundingClientRect().top:0,sc=a?scrollerOf(a):null;
+  let key=anchorKey,a=key&&document.querySelector(key);
+  if(!a){const p=autoAnchor();if(p){a=p.el;key=p.key}}
+  const top=a?a.getBoundingClientRect().top:0,sc=a?scrollerOf(a):null;
   renderInner();
-  const b=anchorKey&&document.querySelector(anchorKey);
+  const b=key&&document.querySelector(key);
   if(a&&b){const d=b.getBoundingClientRect().top-top;if(Math.abs(d)>1){if(sc===document.scrollingElement)window.scrollBy(0,d);else sc.scrollTop+=d}}
 }
 function renderInner(){
