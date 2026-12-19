@@ -621,7 +621,6 @@ const ANCHORS=['#hand','.myhead','.mylaid','.buildhead','[data-slot="0"]','[data
 function autoAnchor(){
   if($('game').classList.contains('hide'))return null;
   const sc=scrollerOf($('mineIn')),doc=sc===document.scrollingElement;
-  if((doc?window.scrollY:sc.scrollTop)<=0)return null;
   const top0=doc?0:sc.getBoundingClientRect().top;
   // your own area first, then the score sheet, then the table: the first one in view is held still
   for(const key of ANCHORS){const el=document.querySelector(key);if(!el||scrollerOf(el)!==sc)continue;const t=el.getBoundingClientRect().top;if(t>=top0-2&&t<innerHeight-40)return{el,key,t}}
@@ -1457,7 +1456,7 @@ html{background:var(--night)}
   #game{grid-template-rows:minmax(0,1fr)}
   #game .leftcol{grid-column:1;grid-row:1;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;border-right:6px solid #111;display:flex;flex-direction:column;background:var(--bg)}
   #game .leftcol>.top,#game .leftcol>.table,#game .leftcol>.mine{grid-column:auto;grid-row:auto;overflow:visible;max-height:none;border-right:0;flex:none}
-  #game .leftcol>.mine{flex:1 0 auto}
+  #game .leftcol>.mine{flex:1 0 auto;padding-bottom:calc(40dvh + env(safe-area-inset-bottom))}
   #game .desk{grid-row:1}
 }
 </style>
